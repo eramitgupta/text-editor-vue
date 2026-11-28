@@ -36,3 +36,20 @@ Complete installation, configuration, examples, feature guides, and API document
 ## ⭐ Support
 
 If you like this package, give it a [GitHub star](https://github.com/eramitgupta/text-editor-vue).
+
+<!-- saas-laravel:start -->
+
+## Sponsor
+
+<a href="https://saas-laravel.com/?utm_source=github&utm_medium=readme-banner&utm_campaign=text-editor-vue">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://saas-laravel.com/readme/sponsor-banner-dark.png">
+    <img src="https://saas-laravel.com/readme/sponsor-banner-light.png" alt="Sponsored by SaaS Laravel, a Laravel 13 multi-tenant SaaS starter kit" width="100%">
+  </picture>
+</a>
+
+This project is sponsored by **[SaaS Laravel](https://saas-laravel.com/?utm_source=github&utm_medium=readme&utm_campaign=text-editor-vue)**, a Laravel 13 starter kit for multi-tenant SaaS apps. Every customer gets their own database, with sign-in, roles and permissions and 17 languages already built, for Vue, React, Svelte or Livewire.
+
+If this package saves you time, a star on GitHub helps other developers find it.
+
+<!-- saas-laravel:end -->
