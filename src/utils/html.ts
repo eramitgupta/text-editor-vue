@@ -10,20 +10,99 @@ export function getPersistentHtml(root: HTMLElement): string {
     return clone.innerHTML;
 }
 
-export function getPersistentText(root: HTMLElement): string {
-    if (!root.querySelector(TRANSIENT_CONTENT_SELECTOR)) return root.textContent ?? '';
-    const clone = root.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll(TRANSIENT_CONTENT_SELECTOR).forEach((element) => element.remove());
-    return clone.textContent ?? '';
+/** Elements that start a new line, the places `innerText` would put a line break. */
+const LINE_BREAK_ELEMENTS = new Set([
+    'address',
+    'article',
+    'aside',
+    'blockquote',
+    'br',
+    'caption',
+    'dd',
+    'details',
+    'div',
+    'dl',
+    'dt',
+    'figcaption',
+    'figure',
+    'footer',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'header',
+    'hr',
+    'li',
+    'ol',
+    'p',
+    'pre',
+    'section',
+    'summary',
+    'table',
+    'tbody',
+    'td',
+    'tfoot',
+    'th',
+    'thead',
+    'tr',
+    'ul',
+]);
+
+/**
+ * The content's text, read from the DOM tree without layout, so it stays fast in long documents
+ * (`innerText` lays out the whole page on every call). `text` matches `textContent`; `lines` also
+ * breaks at every block, so words in separate blocks are not joined. Transient UI is left out.
+ */
+function readContentText(root: HTMLElement): { text: string; lines: string } {
+    const text: string[] = [];
+    const lines: string[] = [];
+    const walker = root.ownerDocument.createTreeWalker(
+        root,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+        {
+            acceptNode: (node) =>
+                node.nodeType === Node.ELEMENT_NODE &&
+                (node as Element).getAttribute('data-erag-transient') === 'true'
+                    ? NodeFilter.FILTER_REJECT
+                    : NodeFilter.FILTER_ACCEPT,
+        },
+    );
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType === Node.TEXT_NODE) {
+            const data = (node as Text).data;
+            text.push(data);
+            lines.push(data);
+        } else if (LINE_BREAK_ELEMENTS.has((node as Element).localName)) lines.push('\n');
+    }
+    return { text: text.join(''), lines: lines.join('') };
 }
 
+export function getPersistentText(root: HTMLElement): string {
+    return readContentText(root).text;
+}
+
+function countWords(lines: string): number {
+    const words = lines.trim();
+    return words ? words.split(/\s+/u).length : 0;
+}
+
+/** Words and characters for the status bar. Characters leave out surrounding space. */
 export function getTextCounts(root: HTMLElement): { words: number; characters: number } {
-    const text = getPersistentText(root)
-        .replace(/\u00a0/g, ' ')
-        .trim();
-    // textContent joins adjacent blocks ("one</p><p>two" -> "onetwo"); innerText keeps the breaks.
-    const words = (root.innerText ?? text).trim();
-    return { words: words ? words.split(/\s+/u).length : 0, characters: text.length };
+    const { text, lines } = readContentText(root);
+    return { words: countWords(lines), characters: text.replace(/\u00a0/g, ' ').trim().length };
+}
+
+/** Detailed counts of the whole content, using the same text as the status bar. */
+export function getDetailedContentCounts(root: HTMLElement): TextCountStatistics {
+    const { text, lines } = readContentText(root);
+    const plain = text.replace(/\u00a0/g, ' ').trim();
+    return {
+        words: countWords(lines),
+        charactersWithoutSpaces: plain.replace(/\s/gu, '').length,
+        characters: plain.length,
+    };
 }
 export function getDetailedTextCounts(value: string): TextCountStatistics {
     const text = value.replace(/\u00a0/g, ' ');
@@ -302,4 +381,42 @@ function hasVisibleContent(node: Node): boolean {
         (Boolean(node.textContent?.trim()) ||
             Boolean(node.querySelector('img,video,audio,iframe,br,[contenteditable="false"]')))
     );
+}
+
+/** `<font size>` values 1 to 7 as CSS font sizes. */
+const FONT_TAG_SIZES = [
+    '',
+    'x-small',
+    'small',
+    'medium',
+    'large',
+    'x-large',
+    'xx-large',
+    'xxx-large',
+];
+
+/**
+ * Chrome writes a `<font>` tag when it carries a typing style over, such as typing after
+ * deleting red text. Each one becomes a `<span>` with the same color, font and size.
+ * Returns true when a tag was replaced.
+ */
+export function replaceFontTags(root: HTMLElement): boolean {
+    const fonts = [...root.getElementsByTagName('font')];
+    for (const font of fonts) {
+        const span = root.ownerDocument.createElement('span');
+        span.style.cssText = font.style.cssText;
+        const color = font.getAttribute('color');
+        if (color) span.style.color = color;
+        const face = font.getAttribute('face');
+        if (face) span.style.fontFamily = face;
+        const size = FONT_TAG_SIZES[Number(font.getAttribute('size'))];
+        if (size) span.style.fontSize = size;
+        if (!span.style.length) {
+            font.replaceWith(...font.childNodes);
+            continue;
+        }
+        span.append(...font.childNodes);
+        font.replaceWith(span);
+    }
+    return fonts.length > 0;
 }
