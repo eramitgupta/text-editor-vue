@@ -1,31 +1,43 @@
-import { clearChecklistItem, toggleList } from '../core';
+import { editorRange, listItemOf, selectedBlocks, toggleList, unlistSelectedItems } from '../core';
 import { closestElement } from '../utils/dom';
 
 const CHECKLIST_SELECTOR = 'ul[data-erag-checklist="true"]';
 const CHECKLIST_ITEM_SELECTOR = 'li[data-erag-checklist-item="true"]';
 const CHECKBOX_SELECTOR = 'input[data-erag-checklist-checkbox="true"]';
 
-/** Turns the selection into a checklist, or the checklist at the caret back into paragraphs. */
+/** Turns the selection into a checklist, or the selected checklist items back into paragraphs. */
 export function insertChecklist(root: HTMLElement): boolean {
     root.focus({ preventScroll: true });
 
-    const activeList = closestElement(root, 'ul');
-    if (activeList?.matches(CHECKLIST_SELECTOR)) {
-        checklistItems(activeList).forEach(clearChecklistItem);
-        delete activeList.dataset.eragChecklist;
-        return toggleList(root, 'ul');
+    const range = editorRange(root);
+    if (!range) return false;
+    // Lists are found from the selected blocks, not the caret: Edit > Select all
+    // selects the editor element itself, so there is no list around the caret.
+    const lists = blockLists(root, selectedBlocks(root, range, false));
+    if (lists.length && lists.every((list) => list?.matches(CHECKLIST_SELECTOR)))
+        return unlistSelectedItems(root);
+
+    if (!lists.length || !lists.every((list) => list instanceof HTMLUListElement))
+        toggleList(root, 'ul');
+
+    const after = editorRange(root);
+    const checklists = [
+        ...new Set(after ? blockLists(root, selectedBlocks(root, after, false)) : []),
+    ].filter((list): list is HTMLUListElement => list instanceof HTMLUListElement);
+    if (!checklists.length) return false;
+
+    for (const list of checklists) {
+        list.dataset.eragChecklist = 'true';
+        checklistItems(list).forEach(prepareChecklistItem);
     }
-
-    if (!activeList) toggleList(root, 'ul');
-
-    const list = closestElement(root, 'ul');
-    if (!list) return false;
-
-    list.dataset.eragChecklist = 'true';
-    checklistItems(list).forEach(prepareChecklistItem);
-    focusChecklistItem(closestElement(root, 'li') ?? checklistItems(list)[0] ?? null);
+    focusChecklistItem(closestElement(root, 'li') ?? checklistItems(checklists[0]!)[0] ?? null);
 
     return true;
+}
+
+/** The list each block sits in (null for a block outside any list). */
+function blockLists(root: HTMLElement, blocks: HTMLElement[]): (HTMLElement | null)[] {
+    return blocks.map((block) => listItemOf(block, root)?.parentElement ?? null);
 }
 
 export function handleChecklistKeydown(root: HTMLElement, event: KeyboardEvent): boolean {
