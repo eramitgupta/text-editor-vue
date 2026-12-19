@@ -13,6 +13,13 @@ const GRID =
     '<tr><td>a3</td><td>b3</td><td>c3</td></tr>' +
     '</tbody></table><p>after</p>';
 
+const MERGED =
+    '<table><tbody>' +
+    '<tr><td rowspan="2" colspan="2">m</td><td>c1</td></tr>' +
+    '<tr><td>c2</td></tr>' +
+    '<tr><td>a3</td><td>b3</td><td>c3</td></tr>' +
+    '</tbody></table>';
+
 async function setup(html = GRID) {
     const root = mount(html);
     root.getBoundingClientRect = () => new DOMRect(0, 0, 500, 600);
@@ -368,6 +375,54 @@ describe('useTableInteractions', () => {
 
         expect(tables.tableBox.value).toBeNull();
         expect(tables.cellBoxes.value).toEqual([]);
+    });
+
+    it('leaves out a merged cell beside the selected cells', async () => {
+        const { tables, root } = await setup(MERGED);
+        press(cell(root, 'c1'));
+        press(cell(root, 'c2'), { shiftKey: true });
+
+        tables.applyCellBackground('#ff0000');
+
+        expect(cell(root, 'm').style.backgroundColor).toBe('');
+        expect(cell(root, 'c1').style.backgroundColor).not.toBe('');
+        expect(cell(root, 'c2').style.backgroundColor).not.toBe('');
+        expect(cell(root, 'b3').style.backgroundColor).toBe('');
+    });
+
+    it('grows the selection to take in a merged cell it partly covers', async () => {
+        const { tables, root } = await setup(MERGED);
+        press(cell(root, 'c2'));
+        press(cell(root, 'b3'), { shiftKey: true });
+        await nextFrame();
+
+        expect(tables.cellBoxes.value).toHaveLength(6);
+    });
+
+    it('merges a selection that holds a merged cell by its visual size', async () => {
+        const { tables, root } = await setup(MERGED);
+        press(cell(root, 'm'));
+        press(cell(root, 'c2'), { shiftKey: true });
+
+        expect(tables.mergeSelectedCells()).toBe(true);
+
+        const merged = cell(root, 'mc1c2');
+        expect(merged.rowSpan).toBe(2);
+        expect(merged.colSpan).toBe(3);
+    });
+
+    it('drops the box of a selected cell that a command removed', async () => {
+        const { tables, root } = await setup();
+        press(cell(root, 'c1'));
+        await nextFrame();
+        expect(tables.cellBoxes.value).toHaveLength(1);
+
+        cell(root, 'c1').remove();
+        tables.refresh();
+        await nextFrame();
+
+        expect(tables.cellBoxes.value).toEqual([]);
+        expect(tables.tableBox.value).not.toBeNull();
     });
 
     it('clears the boxes once the table is removed', async () => {
