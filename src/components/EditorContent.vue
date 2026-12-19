@@ -7,6 +7,8 @@ const props = defineProps<{
     disabled: boolean;
     readonly: boolean;
     placeholder: string;
+    /** Shows the placeholder; the content keeps an empty paragraph, so CSS `:empty` never matches. */
+    empty: boolean;
     spellcheck: boolean;
     direction: 'ltr' | 'rtl';
     contentClass: string;
@@ -44,7 +46,7 @@ defineExpose({ getRoot });
         <div
             ref="root"
             class="erag-editor__content"
-            :class="contentClass"
+            :class="[contentClass, { 'erag-is-empty': empty }]"
             :id="id"
             :contenteditable="!disabled && !readonly"
             :aria-label="label"
