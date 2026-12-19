@@ -64,10 +64,18 @@
     outline: none;
 }
 
-.erag-editor__content:empty::before {
+.erag-editor__content:empty::before,
+.erag-editor__content.erag-is-empty::before {
     color: var(--erag-editor-text-subtle);
     pointer-events: none;
     content: attr(data-erag-placeholder);
+}
+
+/* Sits over the empty first line without pushing it down. */
+.erag-editor__content.erag-is-empty::before {
+    float: left;
+    height: 0;
+    margin-block-start: 0.5em;
 }
 
 .erag-editor__content a {
