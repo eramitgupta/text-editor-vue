@@ -46,11 +46,29 @@ export function useEditor(config: ComputedRef<ResolvedEditorInit>, initialHtml: 
         }
         updateCounts();
     }
+    /** Puts back HTML this editor produced earlier (an undo snapshot) without re-cleaning it. */
+    function restoreHtml(value: string): void {
+        html.value = value;
+        if (root.value) root.value.innerHTML = value;
+        updateCounts();
+    }
     function updateCounts(): void {
         counts.value = root.value ? getTextCounts(root.value) : { words: 0, characters: 0 };
     }
     function getText(): string {
         return root.value ? getPersistentText(root.value) : '';
     }
-    return { root, html, counts, empty, clean, connect, sync, setHtml, getText, updateCounts };
+    return {
+        root,
+        html,
+        counts,
+        empty,
+        clean,
+        connect,
+        sync,
+        setHtml,
+        restoreHtml,
+        getText,
+        updateCounts,
+    };
 }
