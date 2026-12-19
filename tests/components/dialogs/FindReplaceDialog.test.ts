@@ -99,6 +99,27 @@ describe('FindReplaceDialog', () => {
         expect(selectedText()).toBe('one');
     });
 
+    it('replaces the match chosen with Next, not the first one', async () => {
+        const root = mount('<p>cat one cat two cat three</p>');
+        await mountComponent(FindReplaceDialog, { root });
+        await fill(0, 'cat');
+        await fill(1, 'dog');
+        await press('Next');
+        await press('Next');
+        expect(count()).toBe('2 of 3');
+        await press('Replace');
+        expect(root.textContent).toBe('cat one dog two cat three');
+    });
+
+    it('replaces a match selected by hand in the editor', async () => {
+        const root = mount('<p>cat one [cat] two cat three</p>');
+        await mountComponent(FindReplaceDialog, { root });
+        await fill(0, 'cat');
+        await fill(1, 'dog');
+        await press('Replace');
+        expect(root.textContent).toBe('cat one dog two cat three');
+    });
+
     it('replaces every match', async () => {
         const root = mount('<p>one two one</p><p>one</p>');
         const { emitted } = await mountComponent(FindReplaceDialog, { root });
