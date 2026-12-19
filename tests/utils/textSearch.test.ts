@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildTextIndex, rangeFromTextIndex, selectRange } from '../../src/utils/textSearch';
+import {
+    buildTextIndex,
+    rangeFromTextIndex,
+    selectRange,
+    textIndexOffset,
+} from '../../src/utils/textSearch';
 import { mount, selectedText } from '../helpers/editor';
 
 describe('buildTextIndex', () => {
@@ -27,6 +32,20 @@ describe('buildTextIndex', () => {
 
     it('returns an empty index for empty content', () => {
         expect(buildTextIndex(mount(''))).toEqual({ text: '', entries: [] });
+    });
+});
+
+describe('textIndexOffset', () => {
+    it('maps a point in a text node to its offset in the index', () => {
+        const root = mount('<p>ab</p><p>cd</p>');
+        const index = buildTextIndex(root);
+        const second = root.lastElementChild?.firstChild as Text;
+        expect(textIndexOffset(index, second, 1)).toBe(index.text.indexOf('d'));
+    });
+
+    it('returns -1 for a point outside the indexed text', () => {
+        const root = mount('<p>ab</p>');
+        expect(textIndexOffset(buildTextIndex(root), root, 0)).toBe(-1);
     });
 });
 
