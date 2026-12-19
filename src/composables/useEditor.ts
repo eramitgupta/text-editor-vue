@@ -1,5 +1,11 @@
 import { computed, shallowRef, type ComputedRef } from 'vue';
-import { getPersistentHtml, getPersistentText, getTextCounts } from '../utils/html';
+import { keepSelection } from '../core/selection';
+import {
+    getPersistentHtml,
+    getPersistentText,
+    getTextCounts,
+    replaceFontTags,
+} from '../utils/html';
 import { canSanitizeHtml, sanitizeHtml } from '../utils/sanitizer';
 import { restoreSelection, saveSelection } from '../utils/selection';
 import type { EditorCounts, ResolvedEditorInit } from '../types';
@@ -8,10 +14,11 @@ export function useEditor(config: ComputedRef<ResolvedEditorInit>, initialHtml: 
     const root = shallowRef<HTMLElement | null>(null);
     const html = shallowRef(clean(initialHtml));
     const counts = shallowRef<EditorCounts>({ words: 0, characters: 0 });
+    /** Follows the content: `counts` changes with every sync, so this updates while typing. */
     const empty = computed(() => {
         if (!root.value) return !html.value.trim();
         return (
-            !getPersistentText(root.value).trim() &&
+            counts.value.characters === 0 &&
             !root.value.querySelector('img,video,audio,iframe,table,hr,[data-erag-checklist]')
         );
     });
@@ -31,7 +38,10 @@ export function useEditor(config: ComputedRef<ResolvedEditorInit>, initialHtml: 
     }
     function sync(): string {
         if (!root.value) return html.value;
-        html.value = getPersistentHtml(root.value);
+        const element = root.value;
+        if (element.getElementsByTagName('font').length)
+            keepSelection(element, () => replaceFontTags(element));
+        html.value = getPersistentHtml(element);
         updateCounts();
         return html.value;
     }
