@@ -47,7 +47,7 @@ export function executeTableCommand(root: HTMLElement, id: string): boolean {
     return false;
 }
 /** The table as rows of visual columns; a merged cell fills every slot it covers. */
-function tableGrid(table: HTMLTableElement): HTMLTableCellElement[][] {
+export function tableGrid(table: HTMLTableElement): HTMLTableCellElement[][] {
     const grid: HTMLTableCellElement[][] = [];
     [...table.rows].forEach((row, rowIndex) => {
         grid[rowIndex] ??= [];
