@@ -7,6 +7,7 @@ import { useStoredFlag } from '../composables/useStoredFlag';
 import { useToolbarOverflow } from '../composables/useToolbarOverflow';
 import type {
     EditorToolbarGroup,
+    EditorToolbarItemName,
     ListCommand,
     EditorSelectionFormats,
     ResolvedEditorInit,
@@ -133,6 +134,12 @@ function removeList(command: ListCommand): void {
     emit('command', command);
     open.value = null;
 }
+/** Escape closes a toolbar menu and puts focus back on the button that opened it. */
+function closePopover(): void {
+    const button = popoverAnchor.value;
+    open.value = null;
+    button?.focus();
+}
 /** A click outside closes an open popover. The More row stays open until its own button is clicked. */
 function outside(event: PointerEvent): void {
     const target = event.target as Node | null;
@@ -186,10 +193,11 @@ function normalizeFormat(value: string): string {
         .trim();
 }
 /** The alignment button shows the icon of the caret's alignment. */
-function itemFor(name: string): ToolbarItemDefinition {
-    const item = TOOLBAR_ITEMS[name]!;
+function itemFor(name: EditorToolbarItemName): ToolbarItemDefinition {
+    const item = TOOLBAR_ITEMS[name];
     if (name !== 'alignment') return item;
-    return { ...item, icon: TOOLBAR_ITEMS[selectedAlignment.value]?.icon ?? item.icon };
+    const icon = TOOLBAR_ITEMS[selectedAlignment.value].icon;
+    return icon ? { ...item, icon } : item;
 }
 function options(item: ToolbarItemDefinition): { label: string; value: string }[] {
     if (item.select === 'blocks') return props.config.blockFormats;
@@ -329,20 +337,20 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
                 v-if="open === 'casechange'"
                 :mode="selectedCase"
                 @select="chooseCase"
-                @close="open = null"
+                @close="closePopover"
             />
             <LineHeightMenu
                 v-if="open === 'lineheight'"
                 :options="config.lineHeightFormats"
                 :selected="selectedLineHeight"
                 @select="chooseLineHeight"
-                @close="open = null"
+                @close="closePopover"
             />
             <AlignmentMenu
                 v-if="open === 'alignment'"
                 :selected="selectedAlignment"
                 @select="chooseAlignment"
-                @close="open = null"
+                @close="closePopover"
             />
             <ListMenu
                 v-if="openListCommand"
@@ -351,7 +359,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
                 :selected-style="selectedListStyles[openListCommand]"
                 @select="chooseList"
                 @remove="removeList"
-                @close="open = null"
+                @close="closePopover"
             />
             <ColorPalette
                 v-if="open === 'backcolor'"
