@@ -310,6 +310,24 @@ describe('Editor', () => {
         });
     });
 
+    describe('select all and checklist', () => {
+        it('saves the checklist made with the whole editor selected', async () => {
+            const { element, content, values } = await mountEditor({
+                modelValue: '<p>item one</p><p>item two</p>',
+            });
+            content.focus();
+            document.getSelection()?.selectAllChildren(content);
+            await settle();
+            menuButton(element, 'Insert').click();
+            await nextTick();
+            menuItem(element, 'Checklist')?.click();
+            await settle();
+
+            expect(content.querySelectorAll('ul[data-erag-checklist] > li')).toHaveLength(2);
+            expect(values.at(-1)).toBe(content.innerHTML);
+        });
+    });
+
     describe('undo and redo', () => {
         it('undoes and redoes a command from the toolbar', async () => {
             const { element, content, values } = await mountEditor({ modelValue: '<p>word</p>' });
