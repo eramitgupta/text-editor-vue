@@ -47,12 +47,18 @@ export function selectedSegments(root: HTMLElement, range: Range): ChildNode[] {
         },
     );
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!root.contains(node)) continue;
+        if (!root.contains(node) || isInsideAtom(node, root)) continue;
         if (node instanceof Element) segments.push(node);
         else if (node instanceof Text && isSelectedText(node, range) && !isLayoutText(node))
             segments.push(node);
     }
     return segments;
+}
+
+/** A node inside a mention or merge tag; the atom is one piece, so its text is never a segment. */
+function isInsideAtom(node: Node, root: HTMLElement): boolean {
+    const atom = node.parentElement?.closest(ATOM_SELECTOR);
+    return Boolean(atom && root.contains(atom));
 }
 
 function isSelectedText(text: Text, range: Range): boolean {
