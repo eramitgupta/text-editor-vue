@@ -64,6 +64,38 @@ describe('insertChecklist', () => {
     });
 });
 
+describe('insertChecklist with the whole editor selected', () => {
+    it('turns every paragraph into checklist items when the editor element itself is selected', () => {
+        const root = mount('<p>item one</p><p>item two</p>');
+        document.getSelection()?.selectAllChildren(root);
+
+        expect(insertChecklist(root)).toBe(true);
+        expect(root.innerHTML).toBe(CHECKLIST('&nbsp;item one', '&nbsp;item two'));
+    });
+
+    it('turns a whole-editor checklist back into paragraphs', () => {
+        const root = mount(CHECKLIST('one', 'two'));
+        document.getSelection()?.selectAllChildren(root);
+
+        expect(insertChecklist(root)).toBe(true);
+        expect(root.innerHTML).toBe('<p>one</p><p>two</p>');
+    });
+});
+
+describe('insertChecklist turning off one item', () => {
+    it('keeps the other items as checklist items with their ticks', () => {
+        const ticked = BOX.replace('>', ' checked="">');
+        const root = mount(
+            `<ul data-erag-checklist="true"><li data-erag-checklist-item="true">${ticked}one</li>${ITEM('tw|o')}</ul>`,
+        );
+
+        expect(insertChecklist(root)).toBe(true);
+        expect(root.innerHTML).toBe(
+            `<ul data-erag-checklist="true"><li data-erag-checklist-item="true">${ticked}one</li></ul><p>two</p>`,
+        );
+    });
+});
+
 describe('handleChecklistKeydown', () => {
     it('adds an empty item after the current one on Enter', () => {
         const root = mount(CHECKLIST('&nbsp;a|b'));
