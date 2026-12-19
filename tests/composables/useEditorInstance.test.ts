@@ -102,6 +102,16 @@ describe('useEditorInstance', () => {
         expect(root.innerHTML).toBe('<p>hello&lt;b&gt;&amp;&lt;/b&gt;</p>');
     });
 
+    it('keeps leading and trailing spaces of inserted text', async () => {
+        const { instance, root, selection } = await setup('<p>hello</p>');
+        caretAt(root.querySelector('p')?.firstChild as Text, 5);
+        selection.save();
+
+        instance.insertText(' world ');
+
+        expect(root.textContent).toBe('hello world ');
+    });
+
     it('does not insert while locked', async () => {
         const { instance, root, locked, syncInput } = await setup('<p>hello</p>');
         locked.value = true;
