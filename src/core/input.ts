@@ -1,5 +1,5 @@
 import { blockOf, fillEmptyBlock, hasContent, splitAt } from './dom';
-import { blockAtCaret, deleteRange, insertText } from './insert';
+import { blockAtCaret, deleteRange, deleteSelection, insertText } from './insert';
 import { liftListItem, listItemOf } from './lists';
 import { pendingFormat } from './pending';
 import { editorRange, keepSelection, placeCaret, placeCaretAfter } from './selection';
@@ -16,6 +16,8 @@ const FORMAT_INPUT_COMMANDS: Record<string, string> = {
 };
 /** Blocks that are part of a larger structure, so Enter adds a line break inside them. */
 const LINE_BREAK_BLOCK_SELECTOR = 'td,th,dd,dt,caption,figcaption';
+/** Deletions the editor does itself when text is selected, so the browser adds no style spans. */
+const SELECTION_DELETE_INPUT = /^delete(Content|Word|SoftLine|HardLine)(Backward|Forward)$/;
 /** Blocks after which Enter starts a plain paragraph instead of another block of the same kind. */
 const PARAGRAPH_AFTER_SELECTOR = 'h1,h2,h3,h4,h5,h6,pre,blockquote';
 
@@ -24,19 +26,27 @@ export function formatCommandForInput(event: InputEvent): string | null {
 }
 
 /**
- * Handles the inputs the editor writes itself: Enter, and typing that needs a
- * pending format or a paragraph to go into. Returns true when the content changed.
+ * Handles the inputs the editor writes itself: Enter, deleting or typing over a
+ * selection, and typing that needs a pending format or a paragraph to go into.
+ * Returns true when the content changed.
  */
 export function handleBeforeInput(root: HTMLElement, event: InputEvent): boolean {
     if (event.inputType === 'insertParagraph') {
         event.preventDefault();
         return splitBlock(root);
     }
+    if (SELECTION_DELETE_INPUT.test(event.inputType)) {
+        const range = editorRange(root);
+        if (!range || range.collapsed) return false;
+        event.preventDefault();
+        return deleteSelection(root);
+    }
     if (event.inputType !== 'insertText' || !event.data) return false;
     const range = editorRange(root);
     if (!range) return false;
     const loose = !blockOf(nodeAt(range.startContainer, range.startOffset), root);
-    if (!loose && !(range.collapsed && pendingFormat(root, range))) return false;
+    const pending = range.collapsed && pendingFormat(root, range);
+    if (!loose && !pending && range.collapsed) return false;
     event.preventDefault();
     return insertText(root, event.data);
 }
