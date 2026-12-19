@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
-import { useNativeEditorCommand } from '../../composables/useNativeEditorCommand';
+import { deleteSelection, insertText } from '../../core';
 import { buildTextIndex, rangeFromTextIndex, selectRange } from '../../utils/textSearch';
 import BaseDialog from './BaseDialog.vue';
 const { root } = defineProps<{ root: HTMLElement }>();
 const emit = defineEmits<{ close: []; changed: [] }>();
-const { execute } = useNativeEditorCommand();
 const findInput = useTemplateRef<HTMLInputElement>('findInput');
 const find = shallowRef('');
 const replacement = shallowRef('');
@@ -44,10 +43,8 @@ function navigate(offset: number): void {
 }
 function replaceRange(range: Range): void {
     selectRange(range);
-    const done = replacement.value ? execute('insertText', replacement.value) : execute('delete');
-    if (done) return;
-    range.deleteContents();
-    if (replacement.value) range.insertNode(document.createTextNode(replacement.value));
+    if (replacement.value) insertText(root, replacement.value);
+    else deleteSelection(root);
 }
 function replace(all: boolean): void {
     refreshTextIndex();
