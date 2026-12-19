@@ -19,8 +19,10 @@ export {
     isListActive,
     listItemOf,
     toggleList,
+    unlistSelectedItems,
     type ListType,
 } from './lists';
 export { isMarkActive, isMarkName, toggleMark, type MarkName } from './marks';
 export { clearPendingFormat, pendingFormat } from './pending';
 export { editorRange, keepSelection, selectRange } from './selection';
+export { selectedBlocks } from './segments';
