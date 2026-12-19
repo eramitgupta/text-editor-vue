@@ -38,7 +38,7 @@ export function useEditorSelection(root: Ref<HTMLElement | null>) {
                         'bullist',
                         'numlist',
                         'checklist',
-                    ].map((id) => [id, isEditorCommandActive(id)]),
+                    ].map((id) => [id, isEditorCommandActive(root.value as HTMLElement, id)]),
                 ),
             };
             save();
