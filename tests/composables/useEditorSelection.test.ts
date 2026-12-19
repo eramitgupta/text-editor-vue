@@ -85,6 +85,36 @@ describe('useEditorSelection', () => {
         expect(selection.savedRange.value?.startOffset).toBe(2);
     });
 
+    it('reports the block, font family and font size at the caret', async () => {
+        const root = mount(
+            '<h2><span style="font-family: Georgia; font-size: 24pt">ti|tle</span></h2>',
+        );
+        const { selection } = await setup(shallowRef(root));
+
+        selection.update();
+        await nextFrame();
+
+        expect(selection.state.value.formats).toEqual({
+            blocks: 'h2',
+            fontfamily: 'Georgia',
+            fontsize: '24pt',
+        });
+    });
+
+    it('reports empty formats for plain text', async () => {
+        const root = mount('<p>pl|ain</p>');
+        const { selection } = await setup(shallowRef(root));
+
+        selection.update();
+        await nextFrame();
+
+        expect(selection.state.value.formats).toEqual({
+            blocks: 'p',
+            fontfamily: '',
+            fontsize: '',
+        });
+    });
+
     it('reports when the caret is inside a table', async () => {
         const root = mount('<table><tbody><tr><td>ce|ll</td></tr></tbody></table>');
         const { selection } = await setup(shallowRef(root));
