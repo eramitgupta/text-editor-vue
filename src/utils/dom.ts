@@ -15,25 +15,6 @@ export function focusableElements(container: HTMLElement): HTMLElement[] {
         ),
     ];
 }
-export function replaceTextInElement(
-    element: HTMLElement,
-    search: RegExp,
-    replacement: string,
-    replaceAll: boolean,
-): void {
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    let node = walker.nextNode();
-    while (node) {
-        const value = node.textContent ?? '';
-        const next = value.replace(search, replacement);
-        if (next !== value) {
-            node.textContent = next;
-            if (!replaceAll) return;
-        }
-        node = walker.nextNode();
-    }
-}
-
 const PHRASING_BLOCK_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,pre';
 const BLOCK_SELECTOR =
     'address,article,aside,blockquote,details,div,dl,fieldset,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hr,nav,ol,p,pre,section,table,ul';

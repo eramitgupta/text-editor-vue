@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, useTemplateRef } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import { useScrollLock } from '../../composables/useScrollLock';
 import { focusableElements } from '../../utils/dom';
 const props = withDefaults(
@@ -17,15 +17,17 @@ const emit = defineEmits<{ close: [] }>();
 defineSlots<{ default(): unknown; footer(): unknown }>();
 const panel = useTemplateRef<HTMLElement>('panel');
 useScrollLock();
+/** Listens on the window: Find and replace moves focus into the editor when it selects a match. */
+function closeOnEscape(event: KeyboardEvent): void {
+    if (event.key === 'Escape') emit('close');
+}
 onMounted(async () => {
+    window.addEventListener('keydown', closeOnEscape);
     await nextTick();
     focusableElements(panel.value as HTMLElement)[0]?.focus();
 });
+onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
 function keydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-        emit('close');
-        return;
-    }
     if (event.key !== 'Tab' || !panel.value) return;
     const items = focusableElements(panel.value);
     const first = items[0];
