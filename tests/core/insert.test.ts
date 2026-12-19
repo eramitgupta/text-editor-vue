@@ -1,103 +1,176 @@
 import { describe, expect, it } from 'vitest';
-import { deleteSelection, handleBeforeInput, insertText, splitBlock } from '../../src/core';
-import { caretAt, mount } from './editor';
+import { blockAtCaret, deleteRange, deleteSelection, insertText } from '../../src/core/insert';
+import { ensurePendingFormat } from '../../src/core/pending';
+import { editorRange } from '../../src/core/selection';
+import { mount, selectedText } from '../helpers/editor';
 
-describe('insertText', () => {
-    it('replaces the selection', () => {
+function range(root: HTMLElement): Range {
+    return editorRange(root) as Range;
+}
+
+/** Marks the caret with `|` in a copy of the root's HTML. */
+function withCaret(root: HTMLElement): string {
+    const current = range(root);
+    const marker = document.createTextNode('|');
+    current.insertNode(marker);
+    const html = root.innerHTML;
+    marker.remove();
+    root.normalize();
+    return html;
+}
+
+describe('deleteRange', () => {
+    it('deletes text inside one block', () => {
         const root = mount('<p>a[bc]d</p>');
-        insertText(root, 'X');
-        expect(root.innerHTML).toBe('<p>aXd</p>');
+        const current = range(root);
+        deleteRange(root, current);
+        expect(root.innerHTML).toBe('<p>ad</p>');
+        expect(current.collapsed).toBe(true);
     });
 
-    it('starts a paragraph in an empty editor', () => {
-        const root = mount('');
-        caretAt(root, 0);
-        insertText(root, 'hi');
-        expect(root.innerHTML).toBe('<p>hi</p>');
+    it('joins the second block into the first', () => {
+        const root = mount('<p>a[b</p><h2>c]d</h2>');
+        deleteRange(root, range(root));
+        expect(root.innerHTML).toBe('<p>ad</p>');
     });
 
-    it('drops the placeholder break of an empty block', () => {
-        const root = mount('<p><br></p>');
-        caretAt(root.firstChild as Node, 0);
-        insertText(root, 'a');
-        expect(root.innerHTML).toBe('<p>a</p>');
+    it.each([
+        ['<p>a[b</p><ul><li>c]d</li></ul>', '<p>ad</p>'],
+        ['<p>a[b</p><blockquote><p>c]d</p></blockquote>', '<p>ad</p>'],
+        ['<p>a[b</p><ul><li>c]d</li><li>e</li></ul>', '<p>ad</p><ul><li>e</li></ul>'],
+        ['<ul><li>a[b</li></ul><p>c]d</p>', '<ul><li>ad</li></ul>'],
+    ])('removes wrappers left empty: %s', (html, expected) => {
+        const root = mount(html);
+        deleteRange(root, range(root));
+        expect(root.innerHTML).toBe(expected);
+    });
+
+    it('fills a block it empties with a line break', () => {
+        const root = mount('<p>[ab]</p>');
+        deleteRange(root, range(root));
+        expect(root.innerHTML).toBe('<p><br></p>');
+    });
+
+    it('does nothing for a collapsed range', () => {
+        const root = mount('<p>a|b</p>');
+        deleteRange(root, range(root));
+        expect(root.innerHTML).toBe('<p>ab</p>');
     });
 });
 
 describe('deleteSelection', () => {
-    it('joins the blocks the selection spans', () => {
+    it('deletes the selection and leaves a caret', () => {
+        const root = mount('<p>a[b]c</p>');
+        expect(deleteSelection(root)).toBe(true);
+        expect(withCaret(root)).toBe('<p>a|c</p>');
+    });
+
+    it('deletes across blocks', () => {
         const root = mount('<p>a[b</p><p>c]d</p>');
-        deleteSelection(root);
+        expect(deleteSelection(root)).toBe(true);
         expect(root.innerHTML).toBe('<p>ad</p>');
     });
 
-    it('removes a list left empty', () => {
-        const root = mount('<p>a[b</p><ul><li>c]</li></ul>');
-        deleteSelection(root);
+    it('returns false for a collapsed caret', () => {
+        const root = mount('<p>a|b</p>');
+        expect(deleteSelection(root)).toBe(false);
+        expect(root.innerHTML).toBe('<p>ab</p>');
+    });
+
+    it('returns false without a selection in the editor', () => {
+        const root = mount('<p>ab</p>');
+        expect(deleteSelection(root)).toBe(false);
+    });
+});
+
+describe('insertText', () => {
+    it('inserts at the caret and moves the caret after the text', () => {
+        const root = mount('<p>a|b</p>');
+        expect(insertText(root, 'XY')).toBe(true);
+        expect(withCaret(root)).toBe('<p>aXY|b</p>');
+    });
+
+    it('replaces the selection', () => {
+        const root = mount('<p>a[b]c</p>');
+        insertText(root, 'X');
+        expect(selectedText()).toBe('');
+        expect(withCaret(root)).toBe('<p>aX|c</p>');
+    });
+
+    it('drops the placeholder line break of an empty block', () => {
+        const root = mount('<p>|<br></p>');
+        insertText(root, 'X');
+        expect(root.innerHTML).toBe('<p>X</p>');
+    });
+
+    it('drops the placeholder of an empty last line once it has text', () => {
+        const root = mount('<p>a<br>|<br></p>');
+        insertText(root, 'X');
+        expect(root.innerHTML).toBe('<p>a<br>X</p>');
+    });
+
+    it('keeps a trailing pair of line breaks, which holds an empty line', () => {
+        const root = mount('<p>|a<br><br></p>');
+        insertText(root, 'X');
+        expect(root.innerHTML).toBe('<p>Xa<br><br></p>');
+    });
+
+    it('creates a paragraph in an empty root', () => {
+        const root = mount('|');
+        insertText(root, 'X');
+        expect(withCaret(root)).toBe('<p>X|</p>');
+    });
+
+    it('wraps loose text in a paragraph before inserting', () => {
+        const root = mount('a|b');
+        insertText(root, 'X');
+        expect(withCaret(root)).toBe('<p>aX|b</p>');
+    });
+
+    it('applies a pending format to the typed text', () => {
+        const root = mount('<p>a|</p>');
+        ensurePendingFormat(root, range(root)).add.add('bold');
+        insertText(root, 'X');
+        expect(root.innerHTML).toBe('<p>a<strong>X</strong></p>');
+    });
+});
+
+describe('blockAtCaret', () => {
+    it('returns the block around the caret', () => {
+        const root = mount('<p>a|</p>');
+        expect(blockAtCaret(root, range(root))).toBe(root.firstChild);
         expect(root.innerHTML).toBe('<p>a</p>');
     });
-});
 
-describe('splitBlock', () => {
-    it('splits a paragraph at the caret', () => {
-        const root = mount('<p>ab|cd</p>');
-        splitBlock(root);
-        expect(root.innerHTML).toBe('<p>ab</p><p>cd</p>');
-        expect(document.getSelection()?.getRangeAt(0).startContainer.textContent).toBe('cd');
+    it('returns null for an empty root', () => {
+        const root = mount('|');
+        expect(blockAtCaret(root, range(root))).toBeNull();
     });
 
-    it('starts a paragraph after a heading', () => {
-        const root = mount('<h2>ab|</h2>');
-        splitBlock(root);
-        expect(root.innerHTML).toBe('<h2>ab</h2><p><br></p>');
+    it('wraps loose text in a paragraph and keeps the caret in the text', () => {
+        const root = mount('<p>x</p>a<b>b|</b><p>c</p>');
+        const current = range(root);
+        const block = blockAtCaret(root, current);
+        expect(root.innerHTML).toBe('<p>x</p><p>a<b>b</b></p><p>c</p>');
+        expect(block).toBe(root.childNodes[1]);
+        expect(current.startContainer.textContent).toBe('b');
+        expect(current.startOffset).toBe(1);
     });
 
-    it('carries inline formatting into the new block', () => {
-        const root = mount('<p><strong>a|b</strong></p>');
-        splitBlock(root);
-        expect(root.innerHTML).toBe('<p><strong>a</strong></p><p><strong>b</strong></p>');
+    it('moves a caret between loose nodes into the new paragraph', () => {
+        const root = mount('<p>x</p>|a<b>b</b>');
+        const current = range(root);
+        const block = blockAtCaret(root, current) as HTMLElement;
+        expect(root.innerHTML).toBe('<p>x</p><p>a<b>b</b></p>');
+        expect(block.contains(current.startContainer)).toBe(true);
+        expect(current.startOffset).toBe(0);
     });
 
-    it('adds a list item', () => {
-        const root = mount('<ul><li>a|</li></ul>');
-        splitBlock(root);
-        expect(root.innerHTML).toBe('<ul><li>a</li><li><br></li></ul>');
-    });
-
-    it('leaves the list from an empty item', () => {
-        const root = mount('<ul><li>a</li><li><br></li></ul>');
-        caretAt(root.querySelectorAll('li')[1] as Node, 0);
-        splitBlock(root);
-        expect(root.innerHTML).toBe('<ul><li>a</li></ul><p><br></p>');
-    });
-
-    it('adds a line break inside a table cell', () => {
-        const root = mount('<table><tbody><tr><td>a|</td></tr></tbody></table>');
-        splitBlock(root);
-        expect(root.querySelector('td')?.innerHTML).toBe('a<br><br>');
-    });
-});
-
-describe('handleBeforeInput', () => {
-    it('handles Enter itself', () => {
-        const root = mount('<p>a|</p>');
-        const event = new InputEvent('beforeinput', {
-            inputType: 'insertParagraph',
-            cancelable: true,
-        });
-        expect(handleBeforeInput(root, event)).toBe(true);
-        expect(event.defaultPrevented).toBe(true);
-        expect(root.innerHTML).toBe('<p>a</p><p><br></p>');
-    });
-
-    it('leaves ordinary typing to the browser', () => {
-        const root = mount('<p>a|</p>');
-        const event = new InputEvent('beforeinput', {
-            inputType: 'insertText',
-            data: 'b',
-            cancelable: true,
-        });
-        expect(handleBeforeInput(root, event)).toBe(false);
-        expect(event.defaultPrevented).toBe(false);
+    it('moves a caret after loose nodes to the end of the new paragraph', () => {
+        const root = mount('<p>x</p>a<b>b</b>|');
+        const current = range(root);
+        const block = blockAtCaret(root, current) as HTMLElement;
+        expect(current.startContainer).toBe(block);
+        expect(current.startOffset).toBe(2);
     });
 });
