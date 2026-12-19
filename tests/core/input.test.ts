@@ -131,6 +131,32 @@ describe('handleBeforeInput', () => {
         expect(withCaret(root)).toBe('<p>a</p><p>|b</p>');
     });
 
+    it.each(['deleteContentBackward', 'deleteContentForward', 'deleteWordBackward'])(
+        'deletes a selection across paragraphs itself on %s',
+        (inputType) => {
+            const root = mount('<p>al[pha</p><p>be]ta</p>');
+            const event = inputEvent(inputType);
+            expect(handleBeforeInput(root, event)).toBe(true);
+            expect(event.defaultPrevented).toBe(true);
+            expect(root.innerHTML).toBe('<p>alta</p>');
+        },
+    );
+
+    it('leaves a delete without a selection to the browser', () => {
+        const root = mount('<p>a|b</p>');
+        const event = inputEvent('deleteContentBackward');
+        expect(handleBeforeInput(root, event)).toBe(false);
+        expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('types over a selection across paragraphs itself', () => {
+        const root = mount('<p>al[pha</p><p>be]ta</p>');
+        const event = inputEvent('insertText', 'X');
+        expect(handleBeforeInput(root, event)).toBe(true);
+        expect(event.defaultPrevented).toBe(true);
+        expect(root.textContent).toBe('alXta');
+    });
+
     it('leaves ordinary typing in a block to the browser', () => {
         const root = mount('<p>a|b</p>');
         const event = inputEvent('insertText', 'X');
