@@ -60,7 +60,7 @@ describe('MediaDialog', () => {
             height: '360',
             poster: 'https://cdn.test/poster.png',
         });
-        expect(String(saved.width)).toBe('320');
+        expect(saved.width).toBe('320');
     });
 
     it('refuses unsafe sources', async () => {
