@@ -82,3 +82,26 @@ function restorePoints(root: HTMLElement, points: SelectionPoints): void {
 function nodeLength(node: Node): number {
     return node instanceof CharacterData ? node.length : node.childNodes.length;
 }
+
+/** Spaces the editor added after a mention or merge tag, until the user types next to them. */
+const atomSpaces = new WeakSet<Text>();
+
+/** Remembers the space added after an inserted mention or merge tag. */
+export function markAtomSpace(space: Text): void {
+    atomSpaces.add(space);
+}
+
+/**
+ * True when a space typed now would double the space the editor added after a mention or
+ * merge tag. Only the first input next to that space counts; after it the space is ordinary.
+ */
+export function typedSpaceIsAtomSpace(range: Range, data: string): boolean {
+    const { startContainer: container, startOffset: offset } = range;
+    // The caret sits in the space's text node, or in its parent right after it.
+    const inside = container instanceof Text;
+    const node = inside ? container : container.childNodes[offset - 1];
+    if (!(node instanceof Text) || !atomSpaces.has(node)) return false;
+    atomSpaces.delete(node);
+    const afterSpace = inside ? offset === 1 : node.length === 1;
+    return data === ' ' && range.collapsed && afterSpace;
+}
