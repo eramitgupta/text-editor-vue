@@ -52,14 +52,18 @@ export function handleChecklistKeydown(root: HTMLElement, event: KeyboardEvent):
     return true;
 }
 
-export function syncChecklistCheckbox(root: HTMLElement, event: MouseEvent): boolean {
+/** The checklist checkbox an event hit, if any. */
+export function checklistCheckboxTarget(root: HTMLElement, event: Event): HTMLInputElement | null {
     const target = event.target;
-    if (!(target instanceof HTMLInputElement) || !target.matches(CHECKBOX_SELECTOR)) return false;
-    if (!root.contains(target)) return false;
+    if (!(target instanceof HTMLInputElement) || !target.matches(CHECKBOX_SELECTOR)) return null;
+    return root.contains(target) ? target : null;
+}
 
-    target.toggleAttribute('checked', target.checked);
-
-    return true;
+/** Flips a checklist box. The attribute is the saved state, so the new state comes from it. */
+export function toggleChecklistCheckbox(checkbox: HTMLInputElement): void {
+    const checked = !checkbox.hasAttribute('checked');
+    checkbox.checked = checked;
+    checkbox.toggleAttribute('checked', checked);
 }
 
 export function isChecklistActive(): boolean {
