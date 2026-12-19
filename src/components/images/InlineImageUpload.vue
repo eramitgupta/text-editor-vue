@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    shallowRef,
+    useId,
+    useTemplateRef,
+    watch,
+} from 'vue';
 import EditorIcon from '../icons/EditorIcon.vue';
 
 const props = defineProps<{
@@ -45,6 +54,15 @@ function submitUrl(): void {
 watch(mode, (value) => {
     if (value === 'url') void nextTick(() => urlField.value?.focus());
 });
+
+/** Listens on the window: focus stays in the editor when the panel opens. */
+function closeOnEscape(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    emit('close');
+}
+onMounted(() => window.addEventListener('keydown', closeOnEscape));
+onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
 </script>
 
 <template>
@@ -57,7 +75,6 @@ watch(mode, (value) => {
         }"
         role="group"
         aria-label="Insert image"
-        @keydown.esc.prevent="emit('close')"
         @dragenter.prevent="isDragging = true"
         @dragover.prevent
         @dragleave.prevent="isDragging = false"
