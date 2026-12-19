@@ -18,6 +18,7 @@ const emit = defineEmits<{
     focus: [event: FocusEvent];
     blur: [event: FocusEvent];
     input: [event: InputEvent];
+    beforeinput: [event: InputEvent];
     keydown: [event: KeyboardEvent];
     paste: [event: ClipboardEvent];
     selectionchange: [];
@@ -59,6 +60,7 @@ defineExpose({ getRoot });
             @focus="emit('focus', $event)"
             @blur="emit('blur', $event)"
             @input="emit('input', $event as InputEvent)"
+            @beforeinput="emit('beforeinput', $event as InputEvent)"
             @keydown="emit('keydown', $event)"
             @keyup="emit('selectionchange')"
             @mouseup="emit('selectionchange')"
