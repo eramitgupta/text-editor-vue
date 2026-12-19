@@ -51,7 +51,6 @@ export const MENU_DEFINITIONS: MenuDefinition[] = [
         label: 'File',
         icon: 'file',
         items: [
-            { id: 'new', label: 'New document', command: 'new' },
             { id: 'preview', label: 'Preview', dialog: 'preview', plugin: 'preview' },
             { id: 'print', label: 'Print', command: 'print' },
         ],
