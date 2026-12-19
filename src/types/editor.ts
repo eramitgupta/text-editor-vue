@@ -43,8 +43,16 @@ export interface EditorCounts {
     words: number;
     characters: number;
 }
+/** Values the toolbar dropdowns show for the caret. Empty when the caret has none. */
+export interface EditorSelectionFormats {
+    blocks: string;
+    fontfamily: string;
+    fontsize: string;
+}
+
 export interface EditorSelectionState {
     path: string;
     commands: Record<string, boolean>;
     insideTable: boolean;
+    formats: EditorSelectionFormats;
 }
