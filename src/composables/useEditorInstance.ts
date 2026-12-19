@@ -1,6 +1,7 @@
 import type { ComputedRef } from 'vue';
 import type { EditorInstance } from '../types';
-import { escapeHtml, insertAtSelection } from '../utils/html';
+import { insertText as insertPlainText } from '../core/insert';
+import { insertAtSelection } from '../utils/html';
 import type { useEditor } from './useEditor';
 import type { useEditorSelection } from './useEditorSelection';
 import type { useInlineImageUpload } from './useInlineImageUpload';
@@ -33,6 +34,14 @@ export function useEditorInstance(options: EditorInstanceOptions): EditorInstanc
         options.syncInput();
     }
 
+    /** Inserts plain text as is, so leading and trailing spaces are kept. */
+    function insertText(value: string): void {
+        if (!options.editor.root.value || options.locked.value) return;
+        options.selection.restore();
+        insertPlainText(options.editor.root.value, value);
+        options.syncInput();
+    }
+
     function selectAll(): void {
         focus();
         const root = options.editor.root.value;
@@ -48,7 +57,7 @@ export function useEditorInstance(options: EditorInstanceOptions): EditorInstanc
         getText: options.editor.getText,
         clear: () => setHtml(''),
         insertHtml,
-        insertText: (value) => insertHtml(escapeHtml(value)),
+        insertText,
         selectAll,
         undo: () => options.runCommand('undo'),
         redo: () => options.runCommand('redo'),
