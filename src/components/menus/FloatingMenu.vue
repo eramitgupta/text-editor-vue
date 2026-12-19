@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef } from 'vue';
+import { computed, nextTick, shallowRef, useTemplateRef } from 'vue';
 import { useFloatingPosition, VIEWPORT_PADDING } from '../../composables/useFloatingPosition';
 import { resolveMenuItemIcon } from '../../config/menuIcons';
 import { isReadOnlyAction } from '../../constants/editorCommands';
@@ -16,7 +16,9 @@ const props = defineProps<{
     level?: number;
     anchor?: HTMLElement | null;
 }>();
-const emit = defineEmits<{ select: [item: MenuItemDefinition]; close: [] }>();
+const emit = defineEmits<{ select: [item: MenuItemDefinition]; close: []; back: [] }>();
+/** The item whose submenu is open from the keyboard or a click; hover opens one too. */
+const openChild = shallowRef<string | null>(null);
 const menu = useTemplateRef<HTMLElement>('menu');
 const anchor = computed(() => props.anchor ?? null);
 const floatingStyle =
@@ -66,10 +68,34 @@ function fitNestedMenu(event: Event): void {
     if (offsetX || offsetY) nested.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
 }
 function select(item: MenuItemDefinition): void {
-    if (!item.children && !item.separator && !isDisabled(item)) emit('select', item);
+    if (item.children && !isDisabled(item)) openChild.value = item.id;
+    else if (!item.separator && !isDisabled(item)) emit('select', item);
 }
-async function onKeydown(event: KeyboardEvent): Promise<void> {
+/** Opens an item's submenu and moves focus to its first item. */
+async function openSubmenu(item: MenuItemDefinition, button: HTMLElement): Promise<void> {
+    openChild.value = item.id;
+    await nextTick();
+    button.parentElement
+        ?.querySelector<HTMLElement>(
+            ':scope > .erag-menu--nested > .erag-menu__entry > .erag-menu__item:not([aria-disabled="true"])',
+        )
+        ?.focus();
+}
+/** Closes the submenu that has focus and puts focus back on the item that opened it. */
+function closeSubmenu(): void {
+    const focused = menu.value?.ownerDocument.activeElement;
+    const entry = focused?.closest('.erag-menu--nested')?.parentElement;
+    openChild.value = null;
+    entry?.querySelector<HTMLElement>(':scope > .erag-menu__item')?.focus();
+}
+function hover(item: MenuItemDefinition, event: Event): void {
+    if (openChild.value !== item.id) openChild.value = null;
+    fitNestedMenu(event);
+}
+function onKeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
+    // A submenu handles its own keys; the menus around it must not run them again.
+    if (target.closest('.erag-menu') !== menu.value) return;
     const buttons = menu.value
         ? [
               ...menu.value.querySelectorAll<HTMLElement>(
@@ -78,8 +104,21 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
           ]
         : [];
     const index = buttons.indexOf(target);
-    if (event.key === 'Escape') {
-        emit('close');
+    const item = props.items.filter((entry) => !entry.separator && !isDisabled(entry))[index];
+    const nested = (props.level ?? 0) > 0;
+    if (event.key === 'Escape' || (nested && event.key === 'ArrowLeft')) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (nested) emit('back');
+        else emit('close');
+        return;
+    }
+    if (
+        item?.children &&
+        (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ')
+    ) {
+        event.preventDefault();
+        void openSubmenu(item, target);
         return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -99,7 +138,6 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
         event.preventDefault();
         target.click();
     }
-    await nextTick();
 }
 </script>
 
@@ -124,7 +162,8 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
             <div
                 v-else
                 class="erag-menu__entry"
-                @mouseenter="fitNestedMenu"
+                :class="{ 'erag-is-open': openChild === item.id }"
+                @mouseenter="hover(item, $event)"
                 @focusin="fitNestedMenu"
             >
                 <button
@@ -133,6 +172,7 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
                     :class="{ 'erag-is-active': isActive(item) }"
                     role="menuitem"
                     :aria-haspopup="Boolean(item.children)"
+                    :aria-expanded="item.children ? openChild === item.id : undefined"
                     :aria-disabled="isDisabled(item)"
                     :tabindex="isDisabled(item) ? -1 : 0"
                     @mousedown.prevent
@@ -168,6 +208,7 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
                     :level="(level ?? 0) + 1"
                     @select="emit('select', $event)"
                     @close="emit('close')"
+                    @back="closeSubmenu"
                 />
             </div>
         </template>
