@@ -1,25 +1,22 @@
+import { clearChecklistItem, toggleList } from '../core';
 import { closestElement } from '../utils/dom';
-import { normalizeMovedBlocks } from './listCommands';
-import type { NativeEditorCommand } from '../types';
 
 const CHECKLIST_SELECTOR = 'ul[data-erag-checklist="true"]';
 const CHECKLIST_ITEM_SELECTOR = 'li[data-erag-checklist-item="true"]';
 const CHECKBOX_SELECTOR = 'input[data-erag-checklist-checkbox="true"]';
 
-export function insertChecklist(root: HTMLElement, executeCommand: NativeEditorCommand): boolean {
+/** Turns the selection into a checklist, or the checklist at the caret back into paragraphs. */
+export function insertChecklist(root: HTMLElement): boolean {
     root.focus({ preventScroll: true });
 
     const activeList = closestElement(root, 'ul');
     if (activeList?.matches(CHECKLIST_SELECTOR)) {
         checklistItems(activeList).forEach(clearChecklistItem);
         delete activeList.dataset.eragChecklist;
-        const removed = executeCommand('insertUnorderedList');
-        normalizeMovedBlocks(root, executeCommand);
-        return removed;
+        return toggleList(root, 'ul');
     }
 
-    executeCommand('insertUnorderedList');
-    normalizeMovedBlocks(root, executeCommand);
+    if (!activeList) toggleList(root, 'ul');
 
     const list = closestElement(root, 'ul');
     if (!list) return false;
@@ -89,18 +86,6 @@ function prepareChecklistItem(item: HTMLLIElement): void {
     checkbox.contentEditable = 'false';
     checkbox.dataset.eragChecklistCheckbox = 'true';
     item.prepend(checkbox, item.ownerDocument.createTextNode('\u00a0'));
-}
-
-function clearChecklistItem(item: HTMLLIElement): void {
-    delete item.dataset.eragChecklistItem;
-    const checkbox = item.querySelector<HTMLInputElement>(`:scope > ${CHECKBOX_SELECTOR}`);
-    const spacer = checkbox?.nextSibling;
-    checkbox?.remove();
-
-    if (spacer instanceof Text && spacer.textContent?.startsWith('\u00a0')) {
-        spacer.textContent = spacer.textContent.slice(1);
-        if (!spacer.textContent) spacer.remove();
-    }
 }
 
 function createChecklistItem(documentNode: Document): HTMLLIElement {
