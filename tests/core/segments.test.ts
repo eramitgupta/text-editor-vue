@@ -70,6 +70,11 @@ describe('selectedSegments', () => {
         expect(segments).toContain(root.querySelector('span'));
     });
 
+    it('does not return the text inside an atom', () => {
+        const root = mount('<p>[a<span contenteditable="false">@x</span>b]</p>');
+        expect(describeNodes(selectedSegments(root, rangeOf(root)))).toEqual(['a', '<span>', 'b']);
+    });
+
     it('skips text the range only touches at its edges', () => {
         const root = mount('<p>ab[</p><p>cd]</p>');
         expect(describeNodes(selectedSegments(root, rangeOf(root)))).toEqual(['cd']);
