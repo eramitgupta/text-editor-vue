@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+    cleanPastedHtml,
     escapeHtml,
     getDetailedTextCounts,
     getPersistentHtml,
     getPersistentText,
     getTextCounts,
     insertAtSelection,
+    repairHtmlStructure,
 } from '../../src/utils/html';
 import { caretAt, mount, selectedText } from '../helpers/editor';
 
@@ -138,5 +140,133 @@ describe('insertAtSelection', () => {
         insertAtSelection(root, '-');
         expect(root.textContent).toBe('a-b');
         expect(selectedText()).toBe('');
+    });
+});
+
+describe('insertAtSelection next to an empty paragraph', () => {
+    it.each([0, 1])(
+        'fills the empty paragraph when the caret sits between blocks (offset %i)',
+        (offset) => {
+            const root = mount('<p><br></p>');
+            const range = document.createRange();
+            range.setStart(root, offset);
+            range.collapse(true);
+            document.getSelection()?.removeAllRanges();
+            document.getSelection()?.addRange(range);
+
+            insertAtSelection(
+                root,
+                '<table><tbody><tr><td><br></td></tr></tbody></table><p><br></p>',
+            );
+
+            expect(root.innerHTML).toBe(
+                '<table><tbody><tr><td><br></td></tr></tbody></table><p><br></p>',
+            );
+        },
+    );
+});
+
+describe('repairHtmlStructure', () => {
+    it('repairs the broken HTML from the source view report', () => {
+        const broken =
+            'loose text at start<p>para with <b>unclosed bold</p><p>next para <div>div inside p</div>' +
+            '<b> tail<ul><li>item without close<li>second<h2>heading not closed' +
+            '<table><tr><td>cell no tbody</td></tr></table>trailing loose text';
+        const repaired = repairHtmlStructure(broken);
+        const container = document.createElement('div');
+        container.innerHTML = repaired;
+
+        const topLevel = [...container.childNodes].map((node) =>
+            node instanceof Element ? node.localName : '#text',
+        );
+        expect(topLevel).not.toContain('#text');
+        expect(topLevel).not.toContain('div');
+        expect(topLevel).not.toContain('b');
+        expect(container.querySelector('p table, h2 table, b ul, b li, b b')).toBeNull();
+        expect(container.querySelector('ul')).not.toBeNull();
+        expect(container.querySelector('table td')?.textContent).toBe('cell no tbody');
+        expect(container.firstElementChild?.outerHTML).toBe('<p>loose text at start</p>');
+    });
+
+    it('splits formatting around the blocks it wraps', () => {
+        expect(repairHtmlStructure('<b>a<ul><li>x</li></ul>b</b>')).toBe(
+            '<p><b>a</b></p><ul><li>x</li></ul><p><b>b</b></p>',
+        );
+    });
+
+    it('turns a plain div into a paragraph and unwraps a div that holds blocks', () => {
+        expect(repairHtmlStructure('<div style="color: red;">a</div><div><p>b</p></div>')).toBe(
+            '<p style="color: red;">a</p><p>b</p>',
+        );
+    });
+
+    it('removes a bold tag repeated inside another bold tag', () => {
+        expect(repairHtmlStructure('<p><b><b> tail</b></b> <i>a<i>b</i></i></p>')).toBe(
+            '<p><b> tail</b> <i>ab</i></p>',
+        );
+    });
+
+    it('keeps a repeated tag that has its own style', () => {
+        const styled = '<p><b>a<b style="color: red;">b</b></b></p>';
+        expect(repairHtmlStructure(styled)).toBe(styled);
+    });
+
+    it('lifts a table out of a heading', () => {
+        expect(
+            repairHtmlStructure('<h2>t<table><tbody><tr><td>c</td></tr></tbody></table></h2>'),
+        ).toBe('<h2>t</h2><table><tbody><tr><td>c</td></tr></tbody></table>');
+    });
+
+    it('keeps divs inside cells and leaves valid HTML unchanged', () => {
+        const valid =
+            '<p>a <strong>b</strong></p><table><tbody><tr><td><div>c</div></td></tr></tbody></table>';
+        expect(repairHtmlStructure(valid)).toBe(valid);
+    });
+});
+
+describe('cleanPastedHtml', () => {
+    it('drops the page markup a web article brings along', () => {
+        const pasted =
+            '<!--StartFragment--><div class="article" id="post" style="font-family: Georgia; color: rgb(33, 33, 33); background-color: rgb(255, 255, 255)">' +
+            '<p class="lead" style="font-size: 18px; line-height: 1.6">Hello <strong>world</strong></p></div><!--EndFragment-->';
+        expect(cleanPastedHtml(pasted)).toBe('<p>Hello <strong>world</strong></p>');
+    });
+
+    it('keeps real formatting: a colour, a highlight, alignment', () => {
+        expect(
+            cleanPastedHtml(
+                '<p style="text-align: center;"><span style="color: rgb(255, 0, 0); font-family: Arial">red</span> ' +
+                    '<span style="background-color: rgb(255, 255, 0);">mark</span></p>',
+            ),
+        ).toBe(
+            '<p style="text-align: center;"><span style="color: rgb(255, 0, 0);">red</span> ' +
+                '<span style="background-color: rgb(255, 255, 0);">mark</span></p>',
+        );
+    });
+
+    it('keeps a few pasted words inline so they join the paragraph', () => {
+        expect(cleanPastedHtml('<span style="font-family: Arial">two <b>words</b></span>')).toBe(
+            'two <b>words</b>',
+        );
+    });
+
+    it('unwraps the normal-weight bold wrapper that some apps add', () => {
+        expect(
+            cleanPastedHtml(
+                '<b style="font-weight: normal" id="docs-internal-guid-1"><p>text</p></b>',
+            ),
+        ).toBe('<p>text</p>');
+    });
+
+    it("keeps the editor's own mention classes", () => {
+        const mention =
+            '<span class="erag-mention" data-erag-mention="true" contenteditable="false">@Amit</span>';
+        expect(cleanPastedHtml(mention)).toBe(mention);
+    });
+
+    it('keeps image and table sizes', () => {
+        expect(cleanPastedHtml('<img src="a.png" style="width: 120px; font-size: 12px">')).toBe(
+            '<img src="a.png" style="width: 120px;">',
+        );
     });
 });
