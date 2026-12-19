@@ -172,7 +172,9 @@ function sanitizeStyle(value: string): string {
             if (separator < 1) return [];
             const name = rule.slice(0, separator).trim().toLowerCase();
             const raw = rule.slice(separator + 1).trim();
-            if (!raw || /url\s*\(|expression|javascript:/i.test(raw)) return [];
+            // A backslash can spell url( as a CSS escape (u\72 l), and a comment can split it.
+            if (!raw || /url\s*\(|expression|javascript:|image-set|\\|\/\*|[<>]/i.test(raw))
+                return [];
             const rules: Array<[string, string]> =
                 name === 'margin' ? expandMargin(raw) : [[name, raw]];
             return rules
