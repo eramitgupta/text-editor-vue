@@ -150,6 +150,20 @@ function convertFontElement(font: Element): Element {
     font.replaceWith(span);
     return span;
 }
+/**
+ * Splits a `margin` shorthand into the side margins the sanitizer keeps.
+ * Indent writes `margin: 0 0 0 40px`; dropping the whole rule lost the indent.
+ */
+function expandMargin(raw: string): Array<[string, string]> {
+    const parts = raw.split(/\s+/).filter(Boolean);
+    if (parts.length < 1 || parts.length > 4) return [];
+    const right = parts[1] ?? parts[0]!;
+    const left = parts[3] ?? right;
+    return [
+        ['margin-right', right],
+        ['margin-left', left],
+    ];
+}
 function sanitizeStyle(value: string): string {
     return value
         .split(';')
@@ -158,9 +172,12 @@ function sanitizeStyle(value: string): string {
             if (separator < 1) return [];
             const name = rule.slice(0, separator).trim().toLowerCase();
             const raw = rule.slice(separator + 1).trim();
-            return SAFE_STYLES.has(name) && raw && !/url\s*\(|expression|javascript:/i.test(raw)
-                ? [`${name}:${raw}`]
-                : [];
+            if (!raw || /url\s*\(|expression|javascript:/i.test(raw)) return [];
+            const rules: Array<[string, string]> =
+                name === 'margin' ? expandMargin(raw) : [[name, raw]];
+            return rules
+                .filter(([property]) => SAFE_STYLES.has(property))
+                .map(([property, setting]) => `${property}:${setting}`);
         })
         .join(';');
 }
