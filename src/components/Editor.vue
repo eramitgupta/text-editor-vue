@@ -139,12 +139,13 @@ const mergeTagSidebar = useMergeTagSidebar(
         insert: mergeTags.insert,
     },
 );
-const { handlePaste } = useEditorPaste({
+const { handlePaste, uploadError, dismissUploadError } = useEditorPaste({
     editor,
     selection,
     config,
     locked,
     emitPaste: (event) => emit('paste', event),
+    emitUploadError: (event) => emit('image-upload-error', event),
     onChange: () => {
         syncInput();
         mentions.handleInput();
@@ -556,6 +557,20 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
                 @paste="handlePaste"
                 @selectionchange="selectionChanged"
             />
+            <p
+                v-if="uploadError"
+                class="erag-editor__upload-error"
+                role="alert"
+            >
+                <span>{{ uploadError }}</span>
+                <button
+                    type="button"
+                    aria-label="Dismiss upload error"
+                    @click="dismissUploadError"
+                >
+                    ×
+                </button>
+            </p>
             <ImageResizeOverlay
                 v-if="imageResize.box.value"
                 :box="imageResize.box.value"
