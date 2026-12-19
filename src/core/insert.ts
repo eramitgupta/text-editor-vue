@@ -12,6 +12,7 @@ export function deleteRange(root: HTMLElement, range: Range): void {
     if (range.collapsed) return;
     const startBlock = blockOf(range.startContainer, root);
     const endBlock = blockOf(range.endContainer, root);
+    const { startContainer, startOffset } = range;
     range.deleteContents();
     const joinable =
         startBlock?.isConnected &&
@@ -24,7 +25,15 @@ export function deleteRange(root: HTMLElement, range: Range): void {
         removeWithEmptyWrappers(endBlock, root);
     }
     if (startBlock?.isConnected) fillEmptyBlock(startBlock);
+    // A delete across blocks moves the range up to the root; the caret belongs where the selection started.
+    if (startContainer.isConnected && root.contains(startContainer)) {
+        range.setStart(startContainer, Math.min(startOffset, nodeLength(startContainer)));
+    }
     range.collapse(true);
+}
+
+function nodeLength(node: Node): number {
+    return node instanceof CharacterData ? node.length : node.childNodes.length;
 }
 
 export function deleteSelection(root: HTMLElement): boolean {
