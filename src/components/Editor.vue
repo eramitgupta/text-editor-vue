@@ -220,13 +220,18 @@ function handleInput(event: InputEvent): void {
     mentions.handleInput();
     mergeTags.handleInput();
 }
+/** Highlighted table cells take a background or merge as one block. */
+function runOnSelectedCells(id: string, value?: string): boolean {
+    if (id === 'backcolor') return tableInteractions.applyCellBackground(value ?? 'transparent');
+    return id === 'mergeCells' && tableInteractions.mergeSelectedCells();
+}
 function restoreAndRun(id: string, value?: string): void {
     if ((locked.value && !READ_ONLY_COMMANDS.has(id)) || !editor.root.value) return;
     if (id === 'saveSelection') {
         selection.save();
         return;
     }
-    if (id === 'backcolor' && tableInteractions.applyCellBackground(value ?? 'transparent')) return;
+    if (runOnSelectedCells(id, value)) return;
     if (imageResize.executeCommand(id)) return;
     selection.restore();
     if (id === 'imageUpload') {
@@ -440,7 +445,6 @@ function handleTableContextAction(action: TableContextAction): void {
         openDialog(action);
         return;
     }
-    if (action === 'mergeCells' && tableInteractions.mergeSelectedCells()) return;
     restoreAndRun(action);
     nextTick(() => tableInteractions.refresh());
 }
