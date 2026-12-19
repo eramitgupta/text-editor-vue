@@ -9,6 +9,7 @@ function base(props: Record<string, unknown> = {}): Record<string, unknown> {
         disabled: false,
         readonly: false,
         placeholder: 'Type here',
+        empty: false,
         spellcheck: true,
         direction: 'ltr',
         contentClass: 'prose',
@@ -44,6 +45,13 @@ describe('EditorContent', () => {
         expect(box.getAttribute('dir')).toBe('rtl');
         expect(box.classList.contains('prose')).toBe(true);
         expect(box.style.color).toBe('red');
+    });
+
+    it('marks itself empty so the placeholder shows', async () => {
+        const filled = await mountComponent(EditorContent, base());
+        expect(content(filled.element).classList.contains('erag-is-empty')).toBe(false);
+        const empty = await mountComponent(EditorContent, base({ empty: true }));
+        expect(content(empty.element).classList.contains('erag-is-empty')).toBe(true);
     });
 
     it('is not editable when readonly', async () => {
