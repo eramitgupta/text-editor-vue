@@ -33,11 +33,13 @@ export function executeTableCommand(root: HTMLElement, id: string): boolean {
     if (id === 'mergeCells') return mergeWithNextCell(cell);
     if (id === 'splitCell' && cell.colSpan > 1) {
         cell.colSpan -= 1;
+        dropSingleSpans(cell);
         const next = document.createElement(cell.tagName.toLowerCase());
         next.innerHTML = '<br>';
         cell.after(next);
         return true;
     }
+    if (id === 'splitCell' && cell.rowSpan > 1) return splitRowSpan(table, row.rowIndex, cell);
     if (id === 'cellProperties') {
         cell.toggleAttribute('data-erag-selected');
         return true;
@@ -106,10 +108,38 @@ function deleteColumn(
         const cell = slots[column];
         if (!cell || handled.has(cell)) continue;
         handled.add(cell);
-        if (cell.colSpan > 1) cell.colSpan -= 1;
-        else cell.remove();
+        if (cell.colSpan > 1) {
+            cell.colSpan -= 1;
+            dropSingleSpans(cell);
+        } else cell.remove();
     }
     if (!table.querySelector('td,th')) table.remove();
+}
+
+/** Gives the last row a merged cell covers its own empty cell back, at the same column. */
+function splitRowSpan(
+    table: HTMLTableElement,
+    rowIndex: number,
+    cell: HTMLTableCellElement,
+): boolean {
+    const grid = tableGrid(table);
+    const column = columnOf(grid, rowIndex, cell);
+    const lastIndex = rowIndex + cell.rowSpan - 1;
+    const lastRow = table.rows[lastIndex];
+    if (!lastRow) return false;
+    const next = [...lastRow.cells].find((item) => columnOf(grid, lastIndex, item) > column);
+    const fresh = document.createElement(cell.localName);
+    fresh.innerHTML = '<br>';
+    lastRow.insertBefore(fresh, next ?? null);
+    cell.rowSpan -= 1;
+    dropSingleSpans(cell);
+    return true;
+}
+
+/** A span of 1 is the default, so `rowspan="1"` and `colspan="1"` are left out. */
+export function dropSingleSpans(cell: HTMLTableCellElement): void {
+    if (cell.rowSpan === 1) cell.removeAttribute('rowspan');
+    if (cell.colSpan === 1) cell.removeAttribute('colspan');
 }
 
 function mergeWithNextCell(cell: HTMLTableCellElement): boolean {
