@@ -1,5 +1,6 @@
+import { deleteSelection } from '../core';
 import { escapeHtml, insertAtSelection } from '../utils/html';
-import type { ClipboardContent, NativeEditorCommand } from '../types';
+import type { ClipboardContent } from '../types';
 
 let editorClipboard: ClipboardContent | null = null;
 
@@ -35,19 +36,31 @@ function withInlineFormatting(range: Range, root: HTMLElement): Node {
 const INLINE_FORMATTING_SELECTOR =
     'a,abbr,b,cite,code,del,em,font,i,ins,kbd,mark,q,s,small,span,strike,strong,sub,sup,u';
 
-async function writeSelection(
-    root: HTMLElement,
-    cut: boolean,
-    executeCommand: NativeEditorCommand,
-): Promise<boolean> {
+async function writeSelection(root: HTMLElement, cut: boolean): Promise<boolean> {
     const content = selectedContent(root);
     if (!content) return false;
     editorClipboard = content;
-    if (executeCommand(cut ? 'cut' : 'copy')) return true;
-    if (!navigator.clipboard?.writeText) return false;
-    await navigator.clipboard.writeText(content.text);
-    if (cut) executeCommand('delete');
+    if (cut) deleteSelection(root);
+    await writeSystemClipboard(content);
     return true;
+}
+
+/** Puts the content on the system clipboard as HTML and text where the browser allows it. */
+async function writeSystemClipboard(content: ClipboardContent): Promise<void> {
+    try {
+        if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+            await navigator.clipboard.write([
+                new ClipboardItem({
+                    'text/html': new Blob([content.html], { type: 'text/html' }),
+                    'text/plain': new Blob([content.text], { type: 'text/plain' }),
+                }),
+            ]);
+            return;
+        }
+        await navigator.clipboard?.writeText(content.text);
+    } catch {
+        // The editor keeps its own copy, so pasting inside the editor still works.
+    }
 }
 
 async function readSystemClipboard(): Promise<string | null> {
@@ -59,71 +72,28 @@ async function readSystemClipboard(): Promise<string | null> {
     }
 }
 
-async function pasteSelection(
-    root: HTMLElement,
-    plainText: boolean,
-    executeCommand: NativeEditorCommand,
-): Promise<boolean> {
-    if (executeCommand('paste')) return true;
+/**
+ * Pastes the editor's own copy with its formatting when the system clipboard still
+ * holds the same text; anything else is pasted as plain text.
+ */
+async function pasteSelection(root: HTMLElement, plainText: boolean): Promise<boolean> {
     const systemText = await readSystemClipboard();
     const fromEditor =
         editorClipboard && (systemText === null || systemText === editorClipboard.text);
     if (fromEditor && editorClipboard && !plainText)
-        return insertUndoable(root, editorClipboard.html, executeCommand);
+        return insertAtSelection(root, editorClipboard.html);
     const text = fromEditor && editorClipboard ? editorClipboard.text : systemText;
     if (text === null) return false;
-    root.focus({ preventScroll: true });
-    return executeCommand('insertText', text) || insertAtSelection(root, escapeHtml(text));
-}
-
-const PASTE_MARK = 'data-erag-paste';
-
-/**
- * Inserts through the browser so Undo can take the paste back. Chromium and
- * WebKit copy computed styles onto what they insert, so each pasted element
- * gets its own style back. That runs on the input event, before the editor
- * reads its HTML. Falls back to a direct insert.
- */
-function insertUndoable(
-    root: HTMLElement,
-    html: string,
-    executeCommand: NativeEditorCommand,
-): boolean {
-    const template = document.createElement('template');
-    template.innerHTML = html;
-    const elements = [...template.content.querySelectorAll('*')];
-    const styles = elements.map((element) => element.getAttribute('style'));
-    elements.forEach((element, index) => element.setAttribute(PASTE_MARK, String(index)));
-    const restoreStyles = (): void => {
-        for (const element of root.querySelectorAll(`[${PASTE_MARK}]`)) {
-            const style = styles[Number(element.getAttribute(PASTE_MARK))];
-            if (style == null) element.removeAttribute('style');
-            else element.setAttribute('style', style);
-            element.removeAttribute(PASTE_MARK);
-        }
-    };
-    root.focus({ preventScroll: true });
-    root.addEventListener('input', restoreStyles, { capture: true });
-    try {
-        if (!executeCommand('insertHTML', template.innerHTML)) return insertAtSelection(root, html);
-    } finally {
-        root.removeEventListener('input', restoreStyles, { capture: true });
-    }
-    restoreStyles();
-    return true;
+    return insertAtSelection(root, escapeHtml(text).replaceAll('\n', '<br>'));
 }
 
 export async function executeClipboardCommand(
     root: HTMLElement,
     id: 'cut' | 'copy' | 'paste' | 'pasteText',
-    executeCommand: NativeEditorCommand,
 ): Promise<boolean> {
     try {
-        if (id === 'copy' || id === 'cut') {
-            return writeSelection(root, id === 'cut', executeCommand);
-        }
-
-        return pasteSelection(root, id === 'pasteText', executeCommand);
+        if (id === 'copy' || id === 'cut') return await writeSelection(root, id === 'cut');
+        return await pasteSelection(root, id === 'pasteText');
     } catch {
         return false;
     }
