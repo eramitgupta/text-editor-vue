@@ -65,6 +65,12 @@ describe('deleteSelection', () => {
         expect(withCaret(root)).toBe('<p>a|c</p>');
     });
 
+    it('leaves one empty paragraph when everything is deleted', () => {
+        const root = mount('<ol><li>[one</li><li>two</li></ol><p>three]</p>');
+        expect(deleteSelection(root)).toBe(true);
+        expect(withCaret(root)).toBe('<p>|<br></p>');
+    });
+
     it('deletes across blocks', () => {
         const root = mount('<p>a[b</p><p>c]d</p>');
         expect(deleteSelection(root)).toBe(true);
