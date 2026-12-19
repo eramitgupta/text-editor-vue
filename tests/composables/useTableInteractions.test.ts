@@ -186,6 +186,18 @@ describe('useTableInteractions', () => {
         expect(changed).toHaveBeenCalledTimes(1);
     });
 
+    it('writes no rowspan when the merged cells share one row', async () => {
+        const { tables, root, table } = await setup();
+        press(cell(root, 'a1'));
+        press(cell(root, 'b1'), { shiftKey: true });
+
+        expect(tables.mergeSelectedCells()).toBe(true);
+
+        const merged = table.rows[0]?.cells[0] as HTMLTableCellElement;
+        expect(merged.getAttribute('colspan')).toBe('2');
+        expect(merged.hasAttribute('rowspan')).toBe(false);
+    });
+
     it('does not merge a single cell', async () => {
         const { tables, root, changed } = await setup();
         expect(tables.mergeSelectedCells()).toBe(false);
