@@ -49,6 +49,34 @@ describe('useEditor', () => {
         expect(connected('<hr>')).toBe(false);
     });
 
+    it('updates emptiness as the content changes', () => {
+        const editor = createEditor('<p>Text</p>');
+        const root = mount('');
+        editor.connect(root);
+        expect(editor.empty.value).toBe(false);
+
+        root.innerHTML = '<p><br></p>';
+        editor.sync();
+        expect(editor.empty.value).toBe(true);
+
+        root.innerHTML = '<p>x</p>';
+        editor.sync();
+        expect(editor.empty.value).toBe(false);
+    });
+
+    it('turns Chrome font tags into spans when syncing', () => {
+        const editor = createEditor('');
+        const root = mount('');
+        editor.connect(root);
+        root.innerHTML = '<p><font color="#ff0000">red</font></p>';
+
+        const html = editor.sync();
+
+        expect(html).not.toContain('<font');
+        expect(root.querySelector('span')?.style.color).not.toBe('');
+        expect(root.textContent).toBe('red');
+    });
+
     it('uses the stored HTML to decide emptiness before an element is connected', () => {
         expect(createEditor('<p>Text</p>').empty.value).toBe(false);
         expect(createEditor('   ').empty.value).toBe(true);
