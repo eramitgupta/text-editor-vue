@@ -116,7 +116,7 @@ export function insertWithPendingFormat(root: HTMLElement, text: string): boolea
         .map((name) => markAtCaret(range, name, root))
         .filter((element): element is Element => Boolean(element));
     const outer = removed.find((element) => removed.every((other) => element.contains(other)));
-    const textNode = root.ownerDocument.createTextNode(text);
+    const textNode = root.ownerDocument.createTextNode(visibleSpaces(text, textBefore(range)));
     let node: Node = textNode;
     let parent: Node;
     if (outer?.parentNode) {
@@ -146,6 +146,30 @@ export function insertWithPendingFormat(root: HTMLElement, text: string): boolea
     clearPendingFormat(root);
     placeCaret(textNode, text.length);
     return true;
+}
+
+/**
+ * Text in a new formatting element can end with a space that HTML would collapse,
+ * and the browser then drops it on the next keystroke. Such spaces are written as
+ * non-breaking spaces; the browser turns them back into plain spaces as typing goes on.
+ */
+function visibleSpaces(text: string, before: string): string {
+    let previous = before;
+    let result = '';
+    for (const [index, char] of [...text].entries()) {
+        const collapses =
+            char === ' ' && (!previous || /\s/.test(previous) || index === text.length - 1);
+        result += collapses ? '\u00a0' : char;
+        previous = char;
+    }
+    return result;
+}
+
+function textBefore(range: Range): string {
+    const { startContainer, startOffset } = range;
+    return startContainer instanceof Text && startOffset > 0
+        ? startContainer.data.charAt(startOffset - 1)
+        : '';
 }
 
 function togglePendingMark(root: HTMLElement, range: Range, name: MarkName): void {
