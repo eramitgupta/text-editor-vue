@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import { deleteSelection, insertText } from '../../core';
-import { buildTextIndex, rangeFromTextIndex, selectRange } from '../../utils/textSearch';
+import {
+    buildTextIndex,
+    rangeFromTextIndex,
+    selectRange,
+    textIndexOffset,
+} from '../../utils/textSearch';
 import BaseDialog from './BaseDialog.vue';
 const { root } = defineProps<{ root: HTMLElement }>();
 const emit = defineEmits<{ close: []; changed: [] }>();
@@ -46,9 +51,19 @@ function replaceRange(range: Range): void {
     if (replacement.value) insertText(root, replacement.value);
     else deleteSelection(root);
 }
+/** The match the editor selection covers exactly, so a match picked by hand is the one replaced. */
+function selectedMatch(): number {
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    if (!range || range.collapsed || !root.contains(range.commonAncestorContainer)) return -1;
+    const start = textIndexOffset(textIndex.value, range.startContainer, range.startOffset);
+    const end = textIndexOffset(textIndex.value, range.endContainer, range.endOffset);
+    return matches.value.findIndex((match) => match.start === start && match.end === end);
+}
 function replace(all: boolean): void {
     refreshTextIndex();
-    const current = matches.value[Math.max(index.value, 0)];
+    const picked = selectedMatch();
+    const current = matches.value[picked === -1 ? Math.max(index.value, 0) : picked];
     if (!current) return;
     const targets = all ? [...matches.value].reverse() : [current];
     const ranges = targets.map((match) =>
