@@ -2,7 +2,13 @@ import { blockOf, fillEmptyBlock, hasContent, splitAt } from './dom';
 import { blockAtCaret, deleteRange, deleteSelection, insertText } from './insert';
 import { liftListItem, listItemOf } from './lists';
 import { pendingFormat } from './pending';
-import { editorRange, keepSelection, placeCaret, placeCaretAfter } from './selection';
+import {
+    editorRange,
+    keepSelection,
+    placeCaret,
+    placeCaretAfter,
+    typedSpaceIsAtomSpace,
+} from './selection';
 import { nodeAt } from './segments';
 
 /** Browser formatting inputs (shortcuts the editor does not catch) mapped to editor commands. */
@@ -44,6 +50,10 @@ export function handleBeforeInput(root: HTMLElement, event: InputEvent): boolean
     if (event.inputType !== 'insertText' || !event.data) return false;
     const range = editorRange(root);
     if (!range) return false;
+    if (typedSpaceIsAtomSpace(range, event.data)) {
+        event.preventDefault();
+        return false;
+    }
     const loose = !blockOf(nodeAt(range.startContainer, range.startOffset), root);
     const pending = range.collapsed && pendingFormat(root, range);
     if (!loose && !pending && range.collapsed) return false;
