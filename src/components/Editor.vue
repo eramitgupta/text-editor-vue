@@ -160,7 +160,11 @@ const activeCommands = computed<Record<string, boolean>>(() => ({
     ...selection.state.value.commands,
     ...(imageResize.box.value ? imageResize.activeCommands.value : {}),
 }));
-const wordCountData = useWordCount(editor.root, selection.savedRange);
+const wordCountData = useWordCount(
+    editor.root,
+    selection.savedRange,
+    computed(() => dialog.value === 'word-count'),
+);
 const cellPropertiesInitial = computed(() =>
     getCellProperties(editor.root.value, selection.savedRange.value),
 );
@@ -218,6 +222,7 @@ function syncInput(event?: InputEvent): void {
     if (event) emit('input', event);
     selection.update();
     imageResize.refresh();
+    tableInteractions.refresh();
 }
 function handleInput(event: InputEvent): void {
     syncInput(event);
@@ -545,6 +550,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
                 :disabled="props.disabled"
                 :readonly="locked"
                 :placeholder="config.placeholder"
+                :empty="editor.empty.value"
                 :spellcheck="config.spellcheck"
                 :direction="config.direction"
                 :content-class="config.contentClass"
