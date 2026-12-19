@@ -7,6 +7,7 @@ import {
     type ComputedRef,
     type Ref,
 } from 'vue';
+import { dropSingleSpans } from '../commands/tableCommands';
 
 export type TableResizeHandle = 'north-west' | 'north-east' | 'south-west' | 'south-east';
 
@@ -236,6 +237,7 @@ export function useTableInteractions(
         }
         firstCell.rowSpan = rowSpan;
         firstCell.colSpan = columnSpan;
+        dropSingleSpans(firstCell);
         selectedCell.value = firstCell;
         selectedCells.value = [firstCell];
         saveCellRange(firstCell);
