@@ -227,7 +227,7 @@ describe('insertMedia', () => {
             ),
         ).toBe(true);
         expect(root.innerHTML).toBe(
-            '<p></p><iframe src="https://x.test/e" width="640" height="360" sandbox="allow-same-origin allow-presentation" title="Embedded media"></iframe>',
+            '<p><iframe src="https://x.test/e" width="640" height="360" sandbox="allow-same-origin allow-presentation" title="Embedded media"></iframe></p>',
         );
     });
 
