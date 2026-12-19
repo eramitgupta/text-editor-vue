@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatCommandForInput, handleBeforeInput, splitBlock } from '../../src/core/input';
 import { ensurePendingFormat } from '../../src/core/pending';
 import { editorRange } from '../../src/core/selection';
+import { placeCaretAfterAtom } from '../../src/utils/selection';
 import { mount } from '../helpers/editor';
 
 /** The root's HTML with the caret marked as `|`. */
@@ -204,5 +205,48 @@ describe('handleBeforeInput', () => {
         const root = mount('ab');
         expect(handleBeforeInput(root, inputEvent('insertText', 'X'))).toBe(false);
         expect(root.innerHTML).toBe('ab');
+    });
+});
+
+describe('handleBeforeInput after a mention or merge tag', () => {
+    function afterChip(): HTMLElement {
+        const root = mount(
+            '<p>hi <span contenteditable="false" data-erag-mention="true">@A</span></p>',
+        );
+        const range = document.createRange();
+        placeCaretAfterAtom(range, root.querySelector('span') as HTMLElement);
+        document.getSelection()?.removeAllRanges();
+        document.getSelection()?.addRange(range);
+        return root;
+    }
+
+    it('takes the first typed space as the space already added after the chip', () => {
+        const root = afterChip();
+        const event = inputEvent('insertText', ' ');
+
+        expect(handleBeforeInput(root, event)).toBe(false);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(root.textContent).toBe('hi @A\u00a0');
+    });
+
+    it('lets a second space through', () => {
+        const root = afterChip();
+        handleBeforeInput(root, inputEvent('insertText', ' '));
+        const second = inputEvent('insertText', ' ');
+
+        handleBeforeInput(root, second);
+
+        expect(second.defaultPrevented).toBe(false);
+    });
+
+    it('lets a space through once other text was typed next to the chip', () => {
+        const root = afterChip();
+        handleBeforeInput(root, inputEvent('insertText', 'x'));
+        const space = inputEvent('insertText', ' ');
+
+        handleBeforeInput(root, space);
+
+        expect(space.defaultPrevented).toBe(false);
     });
 });
