@@ -63,6 +63,20 @@ export function toggleList(root: HTMLElement, type: ListType): boolean {
 }
 
 /** Moves an item into a list nested in the item before it. */
+/** Takes the selected items out of their lists; the rest of each list stays as it was. */
+export function unlistSelectedItems(root: HTMLElement): boolean {
+    const range = editorRange(root);
+    if (!range) return false;
+    return keepSelection(root, () => {
+        const items = selectedBlocks(root, range)
+            .map((block) => listItemOf(block, root))
+            .filter((item): item is HTMLLIElement => Boolean(item));
+        if (!items.length) return false;
+        [...new Set(items)].forEach((item) => removeFromList(item, root));
+        return true;
+    });
+}
+
 export function nestListItem(item: HTMLLIElement): boolean {
     const previous = item.previousElementSibling;
     const list = item.parentElement;
