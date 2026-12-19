@@ -58,6 +58,7 @@ export const TOOLBAR_ITEMS: Record<EditorToolbarItemName, ToolbarItemDefinition>
         name: 'casechange',
         label: 'Change case',
         icon: 'case-change',
+        dropdown: true,
     },
     forecolor: {
         name: 'forecolor',
