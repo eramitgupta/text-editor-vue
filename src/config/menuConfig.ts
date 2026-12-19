@@ -68,7 +68,6 @@ export const MENU_DEFINITIONS: MenuDefinition[] = [
             { id: 'paste', label: 'Paste', command: 'paste', shortcut: 'Ctrl+V' },
             { id: 'paste-text', label: 'Paste as plain text', command: 'pasteText' },
             separator('edit-2'),
-            { id: 'select-all', label: 'Select all', command: 'selectall', shortcut: 'Ctrl+A' },
             {
                 id: 'find',
                 label: 'Find and replace',
