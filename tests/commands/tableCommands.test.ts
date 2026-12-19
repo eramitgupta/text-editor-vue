@@ -76,6 +76,65 @@ describe('executeTableCommand', () => {
         );
     });
 
+    it('adds header cells to a header row when inserting a column', () => {
+        const root = mount(table('<th>h|</th><th>i</th>', cells('a', 'b')));
+
+        expect(executeTableCommand(root, 'columnAfter')).toBe(true);
+        expect(root.innerHTML).toBe(
+            table(`<th>h</th><th>${EMPTY}</th><th>i</th>`, cells('a', EMPTY, 'b')),
+        );
+    });
+
+    it('inserts a column at the same visual position next to a merged cell', () => {
+        const root = mount(
+            table(
+                '<td colspan="2">A1</td><td>C1</td>',
+                cells('A2', 'B2', 'C2'),
+                cells('A3', 'B3', 'C|3'),
+            ),
+        );
+
+        expect(executeTableCommand(root, 'columnBefore')).toBe(true);
+        expect(root.innerHTML).toBe(
+            table(
+                `<td colspan="2">A1</td><td>${EMPTY}</td><td>C1</td>`,
+                cells('A2', 'B2', EMPTY, 'C2'),
+                cells('A3', 'B3', EMPTY, 'C3'),
+            ),
+        );
+    });
+
+    it('widens a merged cell that crosses the new column', () => {
+        const root = mount(table('<td colspan="2">A1</td><td>C1</td>', cells('A|2', 'B2', 'C2')));
+
+        expect(executeTableCommand(root, 'columnAfter')).toBe(true);
+        expect(root.innerHTML).toBe(
+            table('<td colspan="3">A1</td><td>C1</td>', cells('A2', EMPTY, 'B2', 'C2')),
+        );
+    });
+
+    it('deletes the visual column in every row next to a merged cell', () => {
+        const root = mount(
+            table(
+                '<td colspan="2">A1</td><td>C1</td>',
+                cells('A2', 'B2', 'C2'),
+                cells('A3', 'B3', 'C|3'),
+            ),
+        );
+
+        expect(executeTableCommand(root, 'deleteColumn')).toBe(true);
+        expect(root.innerHTML).toBe(
+            table('<td colspan="2">A1</td>', cells('A2', 'B2'), cells('A3', 'B3')),
+        );
+    });
+
+    it('narrows a merged cell that crosses the deleted column', () => {
+        const root = mount(table('<td colspan="2">A1</td><td>C1</td>', cells('A2', 'B|2', 'C2')));
+
+        expect(executeTableCommand(root, 'deleteColumn')).toBe(true);
+        expect(root.innerHTML).toBe(table('<td colspan="1">A1</td><td>C1</td>', cells('A2', 'C2')));
+    });
+
     it('deletes a column that is missing from shorter rows', () => {
         const root = mount(table(cells('a1', 'b1|'), cells('a2')));
 
