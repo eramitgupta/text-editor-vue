@@ -54,7 +54,7 @@ import type {
     MenuItemDefinition,
 } from '../types';
 import { formatDateTime, mergeDateTimeFormats } from '../utils/dateTime';
-import { insertAtSelection } from '../utils/html';
+import { insertAtSelection, repairHtmlStructure } from '../utils/html';
 import { isSelectionInside, selectNodeContents } from '../utils/selection';
 import { cssUnit } from '../utils/units';
 import EditorContent from './EditorContent.vue';
@@ -271,7 +271,9 @@ function restoreAndRun(id: string, value?: string): void {
         return;
     }
     const root = editor.root.value;
-    if (history.batch(() => executeEditorCommand(root, id, value))) syncInput();
+    // Sync even when a command reports no change, so the DOM and the saved value never drift apart.
+    history.batch(() => executeEditorCommand(root, id, value));
+    syncInput();
 }
 function openDialog(name: string): void {
     if (locked.value && !READ_ONLY_DIALOGS.has(name)) return;
@@ -331,7 +333,7 @@ function saveSource(value: string): void {
         closeDialog();
         return;
     }
-    editor.setHtml(editor.clean(value), false);
+    editor.setHtml(repairHtmlStructure(editor.clean(value)), false);
     syncInput();
     closeDialog();
 }
@@ -521,6 +523,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
             :active-commands="activeCommands"
             :available-commands="availableCommands"
             :inside-table="selection.state.value.insideTable"
+            :formats="selection.state.value.formats"
             @command="restoreAndRun"
             @dialog="openDialog"
             ><template
