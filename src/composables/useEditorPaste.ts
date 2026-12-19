@@ -1,7 +1,7 @@
 import { shallowRef, type ComputedRef } from 'vue';
 import { insertImage } from '../commands/insertCommands';
 import type { ImageUploadErrorEvent, ResolvedEditorInit } from '../types';
-import { escapeHtml, insertAtSelection } from '../utils/html';
+import { cleanPastedHtml, escapeHtml, insertAtSelection } from '../utils/html';
 import type { useEditor } from './useEditor';
 import type { useEditorSelection } from './useEditorSelection';
 import { useEditorUpload } from './useEditorUpload';
@@ -64,7 +64,9 @@ export function useEditorPaste(options: EditorPasteOptions) {
         options.selection.restore();
         insertAtSelection(
             root,
-            html ? options.editor.clean(html) : escapeHtml(text).replaceAll('\n', '<br>'),
+            html
+                ? cleanPastedHtml(options.editor.clean(html))
+                : escapeHtml(text).replaceAll('\n', '<br>'),
         );
         options.onChange();
     }
