@@ -1,3 +1,4 @@
+import { markAtomSpace } from '../core/selection';
 export function saveSelection(root: HTMLElement): Range | null {
     const selection = window.getSelection();
     if (!selection?.rangeCount) return null;
@@ -64,6 +65,7 @@ export function placeCaretAfterAtom(range: Range, atom: ChildNode): void {
     } else {
         const space = document.createTextNode('\u00a0');
         atom.after(space);
+        markAtomSpace(space);
         range.setStartAfter(space);
     }
     range.collapse(true);
