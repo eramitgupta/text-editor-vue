@@ -9,6 +9,11 @@ import {
     watch,
 } from 'vue';
 import { executeAsyncEditorCommand, executeEditorCommand } from '../commands/commandRegistry';
+import {
+    formatCommandForInput,
+    handleBeforeInput as writeInput,
+    unlink as removeLinks,
+} from '../core';
 import { handleChecklistKeydown } from '../commands/checklistCommands';
 import {
     applyCellProperties,
@@ -28,7 +33,6 @@ import { useEditorInstance } from '../composables/useEditorInstance';
 import { useEditorPaste } from '../composables/useEditorPaste';
 import { useEditorResize } from '../composables/useEditorResize';
 import { useEditorSelection } from '../composables/useEditorSelection';
-import { useNativeEditorCommand } from '../composables/useNativeEditorCommand';
 import { useFullscreen } from '../composables/useFullscreen';
 import { useImageResize } from '../composables/useImageResize';
 import { useTableInteractions } from '../composables/useTableInteractions';
@@ -78,7 +82,6 @@ const emit = defineEmits<EditorEmits>();
 defineSlots<EditorSlots>();
 const config = useEditorConfig(() => props.init);
 const editor = useEditor(config, props.modelValue);
-const { execute: executeNativeCommand } = useNativeEditorCommand();
 const selection = useEditorSelection(editor.root);
 const shell = useTemplateRef<HTMLElement>('shell');
 const contentWrap = useTemplateRef<HTMLElement>('contentWrap');
@@ -112,7 +115,7 @@ const statusbar = computed(() => config.value.statusbar);
 const mentionConfig = computed(() => config.value.mentions);
 const mergeTagConfig = computed(() => config.value.mergeTags);
 const mentions = useMentions(
-    { root: editor.root, config: mentionConfig, locked, executeCommand: executeNativeCommand },
+    { root: editor.root, config: mentionConfig, locked },
     {
         search: (event) => emit('mention-search', event),
         select: (event) => emit('mention-select', event),
@@ -121,7 +124,7 @@ const mentions = useMentions(
     },
 );
 const mergeTags = useMergeTags(
-    { root: editor.root, config: mergeTagConfig, locked, executeCommand: executeNativeCommand },
+    { root: editor.root, config: mergeTagConfig, locked },
     {
         select: (event) => emit('merge-tag-select', event),
         remove: (event) => emit('merge-tag-remove', event),
@@ -252,11 +255,6 @@ function restoreAndRun(id: string, value?: string): void {
         void toggleFullscreen();
         return;
     }
-    if (id === 'new') {
-        editorInstance.setHtml('');
-        history.reset(editor.sync());
-        return;
-    }
     if (id === 'dateTime') {
         const formats = mergeDateTimeFormats(config.value.dateFormats, config.value.timeFormats);
         const format = formats[Number.parseInt(value ?? '0', 10)];
@@ -268,14 +266,11 @@ function restoreAndRun(id: string, value?: string): void {
         return;
     }
     if (['cut', 'copy', 'paste', 'pasteText'].includes(id)) {
-        void executeAsyncEditorCommand(editor.root.value, id, executeNativeCommand).then(() =>
-            syncInput(),
-        );
+        void executeAsyncEditorCommand(editor.root.value, id).then(() => syncInput());
         return;
     }
     const root = editor.root.value;
-    if (history.batch(() => executeEditorCommand(root, id, value, executeNativeCommand)))
-        syncInput();
+    if (history.batch(() => executeEditorCommand(root, id, value))) syncInput();
 }
 function openDialog(name: string): void {
     if (locked.value && !READ_ONLY_DIALOGS.has(name)) return;
@@ -310,7 +305,7 @@ function saveLink(value: LinkValue): void {
 }
 function unlink(): void {
     if (!selectNodeContents(getSelectedAnchor())) selection.restore();
-    executeNativeCommand('unlink');
+    if (editor.root.value) removeLinks(editor.root.value);
     syncInput();
     closeDialog();
 }
@@ -373,12 +368,9 @@ function insertTemplate(item: EditorTemplateItem): void {
     emit('template-insert', { item: { ...item } });
     closeDialog();
 }
+/** An empty colour removes the colour instead of painting the text black. */
 function applyDialogColor(color: string): void {
-    if (dialogMode.value)
-        restoreAndRun(
-            dialogMode.value,
-            color || (dialogMode.value === 'forecolor' ? '#000000' : 'transparent'),
-        );
+    if (dialogMode.value) restoreAndRun(dialogMode.value, color);
     closeDialog();
 }
 function commandShortcut(event: KeyboardEvent): boolean {
@@ -416,6 +408,21 @@ function handleKeydown(event: KeyboardEvent): void {
         navigateTableCell(editor.root.value, event.shiftKey)
     )
         event.preventDefault();
+}
+/** Enter, and typing that needs a paragraph or a pending format, are written by the editor. */
+function handleBeforeInput(event: InputEvent): void {
+    history.handleBeforeInput(event);
+    const root = editor.root.value;
+    if (event.defaultPrevented || locked.value || !root) return;
+    const command = formatCommandForInput(event);
+    if (command) {
+        event.preventDefault();
+        restoreAndRun(command);
+    } else if (writeInput(root, event)) {
+        syncInput();
+        mentions.handleInput();
+        mergeTags.handleInput();
+    }
 }
 function selectionChanged(): void {
     history.rememberSelection();
@@ -455,7 +462,6 @@ const editorInstance = useEditorInstance({
     locked,
     syncInput,
     runCommand: restoreAndRun,
-    executeCommand: executeNativeCommand,
     openDialog,
 });
 defineExpose(editorInstance);
@@ -545,7 +551,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
                 @focus="emit('focus', $event)"
                 @blur="handleBlur"
                 @input="handleInput"
-                @beforeinput="history.handleBeforeInput"
+                @beforeinput="handleBeforeInput"
                 @keydown="handleKeydown"
                 @paste="handlePaste"
                 @selectionchange="selectionChanged"
