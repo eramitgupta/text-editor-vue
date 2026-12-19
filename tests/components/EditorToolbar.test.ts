@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import EditorToolbar from '../../src/components/EditorToolbar.vue';
 import { normalizeEditorConfig } from '../../src/utils/config';
@@ -180,7 +180,7 @@ describe('EditorToolbar', () => {
         expect(popover(element)).toBeNull();
     });
 
-    it('maps removing a color to the default color', async () => {
+    it('sends an empty color when a color is removed', async () => {
         const { element, emitted } = await mountComponent(EditorToolbar, base());
         await click(element, 'Text color');
         (popover(element)?.querySelector('.erag-color-palette__remove') as HTMLElement).click();
@@ -188,9 +188,44 @@ describe('EditorToolbar', () => {
         await click(element, 'Background color');
         (popover(element)?.querySelector('.erag-color-palette__remove') as HTMLElement).click();
         expect(emitted.command).toEqual([
-            ['forecolor', '#000000'],
-            ['backcolor', 'transparent'],
+            ['forecolor', ''],
+            ['backcolor', ''],
         ]);
+    });
+
+    it('shows the caret formats in the dropdowns', async () => {
+        const { element, setProps } = await mountComponent(
+            EditorToolbar,
+            base({ formats: { blocks: 'h2', fontfamily: '"Courier New"', fontsize: '24pt' } }),
+        );
+        expect(select(element, 'Blocks').value).toBe('h2');
+        expect(select(element, 'Font family').value).toBe('Courier New');
+        expect(select(element, 'Font size').value).toBe('24pt');
+
+        await setProps({ formats: { blocks: 'p', fontfamily: '', fontsize: '' } });
+        expect(select(element, 'Blocks').value).toBe('p');
+        expect(select(element, 'Font family').value).toBe('');
+        expect(select(element, 'Font size').value).toBe('');
+    });
+
+    it('shows the caret alignment on the alignment button', async () => {
+        const { element, setProps } = await mountComponent(EditorToolbar, base());
+        const icon = () => button(element, 'Alignment').innerHTML;
+        const left = icon();
+        await setProps({ activeCommands: { aligncenter: true } });
+        expect(icon()).not.toBe(left);
+    });
+
+    it('removes the list from the list style menu', async () => {
+        const { element, emitted } = await mountComponent(
+            EditorToolbar,
+            base({ activeCommands: { bullist: true } }),
+        );
+        await click(element, 'Bulleted list');
+        (popover(element)?.querySelector('.erag-list-style-menu__remove') as HTMLElement).click();
+        await nextTick();
+        expect(emitted.command).toEqual([['bullist']]);
+        expect(popover(element)).toBeNull();
     });
 
     it('toggles a popover closed from its own button', async () => {
@@ -280,6 +315,74 @@ describe('EditorToolbar', () => {
         document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
         await nextTick();
         expect(popover(element)).toBeNull();
+    });
+
+    it('keeps the More row open until the More button is clicked again', async () => {
+        const rect = vi
+            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockReturnValue({ width: 100 } as DOMRect);
+        const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(250);
+        const styles = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+            overflowX: 'visible',
+            paddingInlineStart: '0',
+            paddingInlineEnd: '0',
+        } as CSSStyleDeclaration);
+        try {
+            const { element } = await mountComponent(EditorToolbar, base());
+            for (let tick = 0; tick < 4; tick += 1) await nextTick();
+            const row = () => element.querySelector('.erag-toolbar__overflow-row');
+
+            await click(element, 'More');
+            expect(row()).not.toBeNull();
+
+            document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+            await nextTick();
+            expect(row()).not.toBeNull();
+
+            await click(element, 'More');
+            expect(row()).toBeNull();
+        } finally {
+            localStorage.clear();
+            rect.mockRestore();
+            width.mockRestore();
+            styles.mockRestore();
+        }
+    });
+
+    it('remembers the open More row after a reload', async () => {
+        const rect = vi
+            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockReturnValue({ width: 100 } as DOMRect);
+        const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(250);
+        const styles = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+            overflowX: 'visible',
+            paddingInlineStart: '0',
+            paddingInlineEnd: '0',
+        } as CSSStyleDeclaration);
+        const settle = async () => {
+            for (let tick = 0; tick < 4; tick += 1) await nextTick();
+        };
+        try {
+            const first = await mountComponent(EditorToolbar, base());
+            await settle();
+            await click(first.element, 'More');
+            first.unmount();
+
+            const second = await mountComponent(EditorToolbar, base());
+            await settle();
+            expect(second.element.querySelector('.erag-toolbar__overflow-row')).not.toBeNull();
+            await click(second.element, 'More');
+            second.unmount();
+
+            const third = await mountComponent(EditorToolbar, base());
+            await settle();
+            expect(third.element.querySelector('.erag-toolbar__overflow-row')).toBeNull();
+        } finally {
+            localStorage.clear();
+            rect.mockRestore();
+            width.mockRestore();
+            styles.mockRestore();
+        }
     });
 
     it('renders the start and end slots', async () => {
