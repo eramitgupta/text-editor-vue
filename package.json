@@ -70,8 +70,6 @@
     "scripts": {
         "dev": "vite build --watch",
         "build": "vite build",
-        "release": "release-it",
-        "release:dry": "release-it --dry-run",
         "lint": "prettier --write src tests eslint.config.js vite.config.ts vitest.config.ts package.json \"*.md\" \".github/**/*.md\" && eslint src tests vite.config.ts vitest.config.ts --fix",
         "lint:check": "prettier --check src tests eslint.config.js vite.config.ts vitest.config.ts package.json \"*.md\" \".github/**/*.md\" && eslint src tests vite.config.ts vitest.config.ts",
         "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -95,7 +93,6 @@
         "globals": "^16.0.0",
         "happy-dom": "^21.0.4",
         "prettier": "^3.6.2",
-        "release-it": "^21.0.1",
         "typescript": "^7.0.0",
         "vite": "^8.0.0",
         "vite-plugin-dts": "^5.0.0",
