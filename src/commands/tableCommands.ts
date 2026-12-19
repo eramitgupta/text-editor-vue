@@ -19,15 +19,15 @@ export function executeTableCommand(root: HTMLElement, id: string): boolean {
         row.parentElement?.insertBefore(clone, id === 'rowBefore' ? row : row.nextSibling);
         return true;
     }
-    const index = cell.cellIndex;
     if (id === 'columnBefore' || id === 'columnAfter') {
-        for (const currentRow of [...table.rows])
-            currentRow.insertCell(index + (id === 'columnAfter' ? 1 : 0)).innerHTML = '<br>';
+        const grid = tableGrid(table);
+        const start = columnOf(grid, row.rowIndex, cell);
+        insertColumn(table, grid, id === 'columnAfter' ? start + cell.colSpan : start);
         return true;
     }
     if (id === 'deleteColumn') {
-        for (const currentRow of [...table.rows])
-            if (currentRow.cells[index]) currentRow.deleteCell(index);
+        const grid = tableGrid(table);
+        deleteColumn(table, grid, columnOf(grid, row.rowIndex, cell));
         return true;
     }
     if (id === 'mergeCells') return mergeWithNextCell(cell);
@@ -44,6 +44,74 @@ export function executeTableCommand(root: HTMLElement, id: string): boolean {
     }
     return false;
 }
+/** The table as rows of visual columns; a merged cell fills every slot it covers. */
+function tableGrid(table: HTMLTableElement): HTMLTableCellElement[][] {
+    const grid: HTMLTableCellElement[][] = [];
+    [...table.rows].forEach((row, rowIndex) => {
+        grid[rowIndex] ??= [];
+        let column = 0;
+        for (const cell of [...row.cells]) {
+            while (grid[rowIndex]![column]) column += 1;
+            for (let r = 0; r < Math.max(cell.rowSpan, 1); r += 1) {
+                const slots = (grid[rowIndex + r] ??= []);
+                for (let c = 0; c < Math.max(cell.colSpan, 1); c += 1) slots[column + c] = cell;
+            }
+            column += Math.max(cell.colSpan, 1);
+        }
+    });
+    return grid;
+}
+
+function columnOf(
+    grid: HTMLTableCellElement[][],
+    rowIndex: number,
+    cell: HTMLTableCellElement,
+): number {
+    return Math.max(grid[rowIndex]?.indexOf(cell) ?? 0, 0);
+}
+
+/** Adds a column at the visual position `column`; a merged cell crossing it grows instead. */
+function insertColumn(
+    table: HTMLTableElement,
+    grid: HTMLTableCellElement[][],
+    column: number,
+): void {
+    const widened = new Set<HTMLTableCellElement>();
+    [...table.rows].forEach((row, rowIndex) => {
+        const slots = grid[rowIndex] ?? [];
+        const crossing = column > 0 && slots[column] && slots[column] === slots[column - 1];
+        if (crossing) {
+            const merged = slots[column]!;
+            if (!widened.has(merged)) merged.colSpan += 1;
+            widened.add(merged);
+            return;
+        }
+        const neighbour = slots[column] ?? slots[column - 1];
+        const cell = document.createElement(neighbour?.localName === 'th' ? 'th' : 'td');
+        cell.innerHTML = '<br>';
+        const before = [...row.cells].find((candidate) => slots.indexOf(candidate) >= column);
+        if (before) before.before(cell);
+        else row.append(cell);
+    });
+}
+
+/** Removes the visual column `column`; a merged cell crossing it shrinks instead. */
+function deleteColumn(
+    table: HTMLTableElement,
+    grid: HTMLTableCellElement[][],
+    column: number,
+): void {
+    const handled = new Set<HTMLTableCellElement>();
+    for (const slots of grid) {
+        const cell = slots[column];
+        if (!cell || handled.has(cell)) continue;
+        handled.add(cell);
+        if (cell.colSpan > 1) cell.colSpan -= 1;
+        else cell.remove();
+    }
+    if (!table.querySelector('td,th')) table.remove();
+}
+
 function mergeWithNextCell(cell: HTMLTableCellElement): boolean {
     const next = cell.nextElementSibling;
     if (!(next instanceof HTMLTableCellElement)) return false;
