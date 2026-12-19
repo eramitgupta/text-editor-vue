@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
 import FloatingMenu from '../../../src/components/menus/FloatingMenu.vue';
 import type { MenuItemDefinition } from '../../../src/types';
 import { mountComponent } from '../../helpers/component';
@@ -174,6 +175,62 @@ describe('FloatingMenu', () => {
         const { element, emitted } = await mountComponent(FloatingMenu, base());
         key(item(element, 'Bold'), 'Escape');
         expect(emitted.close).toHaveLength(1);
+    });
+
+    it.each(['ArrowRight', 'Enter', ' '])(
+        'opens a submenu with %j and focuses its first item',
+        async (name) => {
+            const { element, emitted } = await mountComponent(FloatingMenu, base());
+            const align = item(element, 'Align');
+            expect(align.getAttribute('aria-expanded')).toBe('false');
+            key(align, name);
+            await nextTick();
+            expect(align.getAttribute('aria-expanded')).toBe('true');
+            expect(align.parentElement?.classList.contains('erag-is-open')).toBe(true);
+            expect(document.activeElement).toBe(item(element, 'Left'));
+            expect(emitted.select).toBeUndefined();
+        },
+    );
+
+    it('runs a submenu item once on Enter', async () => {
+        const { element, emitted } = await mountComponent(FloatingMenu, base());
+        key(item(element, 'Left'), 'Enter');
+        expect(emitted.select?.map(([selected]) => (selected as MenuItemDefinition).id)).toEqual([
+            'left',
+        ]);
+    });
+
+    it('keeps arrow keys inside a submenu', async () => {
+        const { element } = await mountComponent(FloatingMenu, base());
+        item(element, 'Left').focus();
+        key(item(element, 'Left'), 'ArrowDown');
+        expect(document.activeElement).toBe(item(element, 'Right'));
+        key(item(element, 'Right'), 'ArrowDown');
+        expect(document.activeElement).toBe(item(element, 'Left'));
+    });
+
+    it.each(['Escape', 'ArrowLeft'])(
+        'closes only the submenu on %s and focuses its parent item',
+        async (name) => {
+            const { element, emitted } = await mountComponent(FloatingMenu, base());
+            const align = item(element, 'Align');
+            key(align, 'ArrowRight');
+            await nextTick();
+            const event = key(item(element, 'Left'), name);
+            await nextTick();
+            expect(event.defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(align);
+            expect(align.getAttribute('aria-expanded')).toBe('false');
+            expect(emitted.close).toBeUndefined();
+        },
+    );
+
+    it('opens a submenu when its item is clicked', async () => {
+        const { element, emitted } = await mountComponent(FloatingMenu, base());
+        item(element, 'Align').click();
+        await nextTick();
+        expect(item(element, 'Align').getAttribute('aria-expanded')).toBe('true');
+        expect(emitted.select).toBeUndefined();
     });
 
     it('keeps the editor selection on mousedown', async () => {
