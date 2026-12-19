@@ -225,6 +225,27 @@ describe('insertWithPendingFormat', () => {
         expect(insertWithPendingFormat(root, 'x')).toBe(false);
     });
 
+    it('keeps a typed space visible at the end of the new mark', () => {
+        const root = mount('<p>gamma|</p>');
+        ensurePendingFormat(root, rangeOf(root)).add.add('bold');
+        expect(insertWithPendingFormat(root, ' ')).toBe(true);
+        expect(root.innerHTML).toBe('<p>gamma<strong>&nbsp;</strong></p>');
+    });
+
+    it('keeps a space after another space visible', () => {
+        const root = mount('<p>a |</p>');
+        ensurePendingFormat(root, rangeOf(root)).add.add('bold');
+        expect(insertWithPendingFormat(root, ' b')).toBe(true);
+        expect(root.innerHTML).toBe('<p>a <strong>&nbsp;b</strong></p>');
+    });
+
+    it('leaves spaces between words as they are', () => {
+        const root = mount('<p>a|</p>');
+        ensurePendingFormat(root, rangeOf(root)).add.add('bold');
+        expect(insertWithPendingFormat(root, 'x y')).toBe(true);
+        expect(root.innerHTML).toBe('<p>a<strong>x y</strong></p>');
+    });
+
     it('wraps the text in added marks', () => {
         const root = mount('<p>a|b</p>');
         toggleMark(root, 'bold');
