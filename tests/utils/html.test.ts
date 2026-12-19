@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     cleanPastedHtml,
     escapeHtml,
@@ -8,6 +8,7 @@ import {
     getTextCounts,
     insertAtSelection,
     repairHtmlStructure,
+    replaceFontTags,
 } from '../../src/utils/html';
 import { caretAt, mount, selectedText } from '../helpers/editor';
 
@@ -37,6 +38,30 @@ describe('getPersistentText', () => {
 });
 
 describe('getTextCounts', () => {
+    it('keeps words in separate blocks apart', () => {
+        expect(getTextCounts(mount('<p>one</p><p>two</p><ul><li>three</li></ul>')).words).toBe(3);
+        expect(getTextCounts(mount('<p>one<br>two</p>')).words).toBe(2);
+        expect(
+            getTextCounts(mount('<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>'))
+                .words,
+        ).toBe(2);
+    });
+
+    it('leaves out transient text', () => {
+        expect(getTextCounts(mount(`<p>keep${TRANSIENT}</p>`))).toEqual({
+            words: 1,
+            characters: 4,
+        });
+    });
+
+    it('does not read innerText, which lays out the whole page', () => {
+        const root = mount('<p>one two</p>');
+        const innerText = vi.spyOn(HTMLElement.prototype, 'innerText', 'get');
+        getTextCounts(root);
+        expect(innerText).not.toHaveBeenCalled();
+        innerText.mockRestore();
+    });
+
     it('counts words and characters', () => {
         expect(getTextCounts(mount('<p>hello  big world</p>'))).toEqual({
             words: 3,
@@ -268,5 +293,32 @@ describe('cleanPastedHtml', () => {
         expect(cleanPastedHtml('<img src="a.png" style="width: 120px; font-size: 12px">')).toBe(
             '<img src="a.png" style="width: 120px;">',
         );
+    });
+});
+
+describe('replaceFontTags', () => {
+    it('turns color, face and size into a styled span', () => {
+        const root = mount('<p><font color="#ff0000" face="Arial" size="5">red</font></p>');
+
+        expect(replaceFontTags(root)).toBe(true);
+
+        const span = root.querySelector('p > span') as HTMLElement;
+        expect(root.querySelector('font')).toBeNull();
+        expect(span.style.color).not.toBe('');
+        expect(span.style.fontFamily).toBe('Arial');
+        expect(span.style.fontSize).toBe('x-large');
+        expect(span.textContent).toBe('red');
+    });
+
+    it('unwraps a font tag without styles', () => {
+        const root = mount('<p>a<font>b</font>c</p>');
+
+        expect(replaceFontTags(root)).toBe(true);
+
+        expect(root.innerHTML).toBe('<p>abc</p>');
+    });
+
+    it('reports no change without font tags', () => {
+        expect(replaceFontTags(mount('<p>a</p>'))).toBe(false);
     });
 });
