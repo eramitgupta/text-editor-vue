@@ -218,6 +218,25 @@
     border-color: var(--erag-editor-active-color);
     outline: none;
 }
+.erag-list-style-menu__remove {
+    grid-column: 1 / -1;
+    padding: 5px 8px;
+    font: inherit;
+    font-size: 0.85em;
+    color: var(--erag-editor-text-strong);
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 5px;
+}
+.erag-list-style-menu__remove:hover,
+.erag-list-style-menu__remove:focus-visible {
+    color: var(--erag-editor-active-color);
+    background: var(--erag-editor-active-bg);
+    border-color: var(--erag-editor-active-color);
+    outline: none;
+}
 .erag-list-style-menu__row {
     display: flex;
     min-width: 0;
