@@ -236,6 +236,28 @@ describe('EditorToolbar', () => {
         expect(popover(element)).toBeNull();
     });
 
+    it.each(['Change case', 'Line height', 'Alignment'])(
+        'puts focus back on the %s button when Escape closes its menu',
+        async (label) => {
+            const { element } = await mountComponent(EditorToolbar, base());
+            await click(element, label);
+            const focused = popover(element)?.querySelector<HTMLElement>('button');
+            focused?.focus();
+            focused?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await nextTick();
+            expect(popover(element)).toBeNull();
+            expect(document.activeElement).toBe(button(element, label));
+        },
+    );
+
+    it('announces Change case as a menu button', async () => {
+        const { element } = await mountComponent(EditorToolbar, base());
+        const changeCase = button(element, 'Change case');
+        expect(changeCase.getAttribute('aria-haspopup')).toBe('menu');
+        expect(changeCase.getAttribute('aria-pressed')).toBeNull();
+        expect(changeCase.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('changes case from the case menu and remembers the choice', async () => {
         const { element, emitted } = await mountComponent(EditorToolbar, base());
         await click(element, 'Change case');
