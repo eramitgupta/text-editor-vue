@@ -23,7 +23,9 @@ const symbols = computed(() => {
     return search
         ? source.filter(
               (item) =>
-                  item.value.includes(search) || item.label.toLocaleLowerCase().includes(search),
+                  item.value.includes(search) ||
+                  item.label.toLocaleLowerCase().includes(search) ||
+                  Boolean(item.category?.toLocaleLowerCase().includes(search)),
           )
         : source;
 });
