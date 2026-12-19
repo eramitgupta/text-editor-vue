@@ -19,6 +19,28 @@ function key(element: HTMLElement, name: string): KeyboardEvent {
     return event;
 }
 
+describe('ListMenu remove option', () => {
+    it('offers Remove list only when the list is active', async () => {
+        const inactive = await mountComponent(ListMenu, {
+            command: 'bullist',
+            active: false,
+            selectedStyle: '',
+        });
+        expect(inactive.element.querySelector('.erag-list-style-menu__remove')).toBeNull();
+        inactive.unmount();
+
+        const { element, emitted } = await mountComponent(ListMenu, {
+            command: 'numlist',
+            active: true,
+            selectedStyle: 'decimal',
+        });
+        const remove = element.querySelector('.erag-list-style-menu__remove') as HTMLElement;
+        expect(remove.textContent?.trim()).toBe('Remove list');
+        remove.click();
+        expect(emitted.remove).toEqual([['numlist']]);
+    });
+});
+
 describe('ListMenu', () => {
     it('lists bullet styles for bulleted lists', async () => {
         const { element } = await mountComponent(ListMenu, {
