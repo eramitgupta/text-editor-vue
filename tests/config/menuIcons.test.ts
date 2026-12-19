@@ -29,6 +29,16 @@ describe('resolveMenuItemIcon', () => {
         ).toBe('search');
     });
 
+    it('gives Cell properties the table icon', () => {
+        expect(
+            resolveMenuItemIcon({
+                id: 'cell-properties',
+                label: 'Cell properties',
+                dialog: 'cell-properties',
+            }),
+        ).toBe('table');
+    });
+
     it('falls back to the icon of the item id', () => {
         expect(resolveMenuItemIcon({ id: 'date-time', label: 'Date/time' })).toBe('calendar');
     });
