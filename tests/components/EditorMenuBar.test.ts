@@ -193,6 +193,18 @@ describe('EditorMenuBar', () => {
         expect(openMenu(element)).toBeNull();
     });
 
+    it('puts focus back on the menu button when Escape closes a focused menu', async () => {
+        const { element } = await mountComponent(EditorMenuBar, base());
+        await open(element, 'File');
+        menuItem(element, 'Preview')?.focus();
+        menuItem(element, 'Preview')?.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+        await nextTick();
+        expect(openMenu(element)).toBeNull();
+        expect(document.activeElement).toBe(menuButton(element, 'File'));
+    });
+
     it('passes table, active and locked state to the menu', async () => {
         const { element } = await mountComponent(
             EditorMenuBar,
