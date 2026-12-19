@@ -37,6 +37,12 @@ export function buildTextIndex(root: HTMLElement): TextIndex {
     return { text, entries };
 }
 
+/** The text index offset of a DOM point, or -1 when the point is not in an indexed text node. */
+export function textIndexOffset(index: TextIndex, node: Node, offset: number): number {
+    const entry = index.entries.find((item) => item.node === node);
+    return entry ? entry.start + offset : -1;
+}
+
 /** The DOM range that covers text offsets start..end of a text index. */
 export function rangeFromTextIndex(index: TextIndex, start: number, end: number): Range | null {
     let first: TextEntry | undefined;
