@@ -24,6 +24,15 @@ export function deleteRange(root: HTMLElement, range: Range): void {
         startBlock.append(...endBlock.childNodes);
         removeWithEmptyWrappers(endBlock, root);
     }
+    if (!hasContent(root)) {
+        // Deleting everything leaves one empty paragraph, not an empty list, table or heading shell.
+        const paragraph = root.ownerDocument.createElement('p');
+        fillEmptyBlock(paragraph);
+        root.replaceChildren(paragraph);
+        range.setStart(paragraph, 0);
+        range.collapse(true);
+        return;
+    }
     if (startBlock?.isConnected) fillEmptyBlock(startBlock);
     // A delete across blocks moves the range up to the root; the caret belongs where the selection started.
     if (startContainer.isConnected && root.contains(startContainer)) {
