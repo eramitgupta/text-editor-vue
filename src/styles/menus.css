@@ -95,7 +95,8 @@
     outline: none;
 }
 .erag-menu__entry:hover > .erag-menu--nested,
-.erag-menu__entry:focus-within > .erag-menu--nested {
+.erag-menu__entry.erag-is-open > .erag-menu--nested,
+.erag-menu--nested:focus-within {
     visibility: visible;
     opacity: 1;
 }
