@@ -1,6 +1,6 @@
-import type { ComputedRef } from 'vue';
+import { shallowRef, type ComputedRef } from 'vue';
 import { insertImage } from '../commands/insertCommands';
-import type { ResolvedEditorInit } from '../types';
+import type { ImageUploadErrorEvent, ResolvedEditorInit } from '../types';
 import { escapeHtml, insertAtSelection } from '../utils/html';
 import type { useEditor } from './useEditor';
 import type { useEditorSelection } from './useEditorSelection';
@@ -12,14 +12,18 @@ interface EditorPasteOptions {
     config: ComputedRef<ResolvedEditorInit>;
     locked: ComputedRef<boolean>;
     emitPaste: (event: ClipboardEvent) => void;
+    emitUploadError: (event: ImageUploadErrorEvent) => void;
     onChange: () => void;
 }
 
 export function useEditorPaste(options: EditorPasteOptions) {
     const { upload, cancel } = useEditorUpload(options.config);
+    /** The last pasted image upload failure, shown until dismissed or the next paste. */
+    const uploadError = shallowRef('');
 
     async function handlePaste(event: ClipboardEvent): Promise<void> {
         options.emitPaste(event);
+        uploadError.value = '';
         const root = options.editor.root.value;
         if (options.locked.value || !root) {
             event.preventDefault();
@@ -42,8 +46,12 @@ export function useEditorPaste(options: EditorPasteOptions) {
                     options.config.value.imageDefaultWidth,
                 );
                 options.onChange();
-            } catch {
-                return;
+            } catch (error) {
+                uploadError.value =
+                    error instanceof Error && error.message
+                        ? error.message
+                        : 'Image upload failed.';
+                options.emitUploadError({ file: image, message: uploadError.value });
             } finally {
                 cancel();
             }
@@ -61,5 +69,9 @@ export function useEditorPaste(options: EditorPasteOptions) {
         options.onChange();
     }
 
-    return { handlePaste };
+    function dismissUploadError(): void {
+        uploadError.value = '';
+    }
+
+    return { handlePaste, uploadError, dismissUploadError };
 }
