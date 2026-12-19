@@ -132,7 +132,7 @@ describe('executeTableCommand', () => {
         const root = mount(table('<td colspan="2">A1</td><td>C1</td>', cells('A2', 'B|2', 'C2')));
 
         expect(executeTableCommand(root, 'deleteColumn')).toBe(true);
-        expect(root.innerHTML).toBe(table('<td colspan="1">A1</td><td>C1</td>', cells('A2', 'C2')));
+        expect(root.innerHTML).toBe(table('<td>A1</td><td>C1</td>', cells('A2', 'C2')));
     });
 
     it('deletes a column that is missing from shorter rows', () => {
@@ -192,7 +192,34 @@ describe('executeTableCommand', () => {
 
         executeTableCommand(root, 'splitCell');
 
-        expect(root.innerHTML).toBe(table(`<th colspan="1">a</th><th>${EMPTY}</th>`));
+        expect(root.innerHTML).toBe(table(`<th>a</th><th>${EMPTY}</th>`));
+    });
+
+    it('splits a cell merged across rows back into one cell per row', () => {
+        const root = mount(
+            '<table><tbody><tr><td rowspan="2" colspan="1">A1|<br>A2</td><td>B1</td></tr>' +
+                '<tr><td>B2</td></tr></tbody></table>',
+        );
+
+        expect(executeTableCommand(root, 'splitCell')).toBe(true);
+        expect(root.innerHTML).toBe(
+            '<table><tbody><tr><td>A1<br>A2</td><td>B1</td></tr>' +
+                `<tr><td>${EMPTY}</td><td>B2</td></tr></tbody></table>`,
+        );
+    });
+
+    it('splits one row off a cell merged across three rows', () => {
+        const root = mount(
+            '<table><tbody><tr><td>A1</td><td rowspan="3">B|</td></tr>' +
+                '<tr><td>A2</td></tr><tr><td>A3</td></tr></tbody></table>',
+        );
+
+        executeTableCommand(root, 'splitCell');
+
+        expect(root.innerHTML).toBe(
+            '<table><tbody><tr><td>A1</td><td rowspan="2">B</td></tr>' +
+                `<tr><td>A2</td></tr><tr><td>A3</td><td>${EMPTY}</td></tr></tbody></table>`,
+        );
     });
 
     it('does not split a single cell', () => {
