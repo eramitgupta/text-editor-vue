@@ -4,6 +4,12 @@ export function saveSelection(root: HTMLElement): Range | null {
     const range = selection.getRangeAt(0);
     return root.contains(range.commonAncestorContainer) ? range.cloneRange() : null;
 }
+export function isSelectionInside(root: HTMLElement | null): boolean {
+    const selection = window.getSelection();
+    return Boolean(
+        selection?.rangeCount && root?.contains(selection.getRangeAt(0).commonAncestorContainer),
+    );
+}
 export function restoreSelection(range: Range | null, root: HTMLElement): boolean {
     if (!range || !root.isConnected || !root.contains(range.commonAncestorContainer)) return false;
     const selection = root.ownerDocument.defaultView?.getSelection();

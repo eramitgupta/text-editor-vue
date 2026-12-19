@@ -50,7 +50,7 @@ import type {
 } from '../types';
 import { formatDateTime, mergeDateTimeFormats } from '../utils/dateTime';
 import { insertAtSelection } from '../utils/html';
-import { selectNodeContents } from '../utils/selection';
+import { isSelectionInside, selectNodeContents } from '../utils/selection';
 import { cssUnit } from '../utils/units';
 import EditorContent from './EditorContent.vue';
 import EditorDialogs from './EditorDialogs.vue';
@@ -418,7 +418,7 @@ function selectionChanged(): void {
     mentions.handleSelectionChange();
     mergeTags.handleSelectionChange();
     const current = window.getSelection();
-    if (current) emit('selection-change', current);
+    if (current && isSelectionInside(editor.root.value)) emit('selection-change', current);
 }
 function handleBlur(event: FocusEvent): void {
     emit('blur', event);
