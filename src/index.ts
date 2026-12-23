@@ -13,12 +13,16 @@ export { default as Editor } from './components/Editor.vue';
 export { defaultEditorConfig } from './config/defaultConfig';
 export { sanitizeHtml } from './utils/sanitizer';
 export type {
+    EditorCommandName,
+    EditorControls,
+    EditorDialogName,
     EditorEmits,
     EditorInit,
     EditorInstance,
     EditorMenuName,
     EditorPluginName,
     EditorProps,
+    EditorSelectionFormats,
     EditorToolbarGroup,
     ImageBlobInfo,
     ImageDeleteInfo,
