@@ -7,6 +7,8 @@ const props = defineProps<{
     disabled: boolean;
     readonly: boolean;
     placeholder: string;
+    /** Shows the placeholder; the content keeps an empty paragraph, so CSS `:empty` never matches. */
+    empty: boolean;
     spellcheck: boolean;
     direction: 'ltr' | 'rtl';
     contentClass: string;
@@ -18,6 +20,7 @@ const emit = defineEmits<{
     focus: [event: FocusEvent];
     blur: [event: FocusEvent];
     input: [event: InputEvent];
+    beforeinput: [event: InputEvent];
     keydown: [event: KeyboardEvent];
     paste: [event: ClipboardEvent];
     selectionchange: [];
@@ -43,7 +46,7 @@ defineExpose({ getRoot });
         <div
             ref="root"
             class="erag-editor__content"
-            :class="contentClass"
+            :class="[contentClass, { 'erag-is-empty': empty }]"
             :id="id"
             :contenteditable="!disabled && !readonly"
             :aria-label="label"
@@ -59,6 +62,7 @@ defineExpose({ getRoot });
             @focus="emit('focus', $event)"
             @blur="emit('blur', $event)"
             @input="emit('input', $event as InputEvent)"
+            @beforeinput="emit('beforeinput', $event as InputEvent)"
             @keydown="emit('keydown', $event)"
             @keyup="emit('selectionchange')"
             @mouseup="emit('selectionchange')"

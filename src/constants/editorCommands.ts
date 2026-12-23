@@ -1,22 +1,20 @@
-export const FORMAT_COMMANDS: Record<string, string> = {
+import type { Alignment, MarkName } from '../core';
+
+/** Toolbar and menu commands that add or remove an inline mark. */
+export const MARK_COMMANDS: Record<string, MarkName> = {
     bold: 'bold',
     italic: 'italic',
     underline: 'underline',
-    strikethrough: 'strikeThrough',
+    strikethrough: 'strikethrough',
     superscript: 'superscript',
     subscript: 'subscript',
-    alignleft: 'justifyLeft',
-    aligncenter: 'justifyCenter',
-    alignright: 'justifyRight',
-    alignjustify: 'justifyFull',
-    bullist: 'insertUnorderedList',
-    numlist: 'insertOrderedList',
-    outdent: 'outdent',
-    indent: 'indent',
-    removeformat: 'removeFormat',
-    undo: 'undo',
-    redo: 'redo',
-    selectall: 'selectAll',
+    inlineCode: 'code',
+};
+export const ALIGNMENT_COMMANDS: Record<string, Alignment> = {
+    alignleft: 'left',
+    aligncenter: 'center',
+    alignright: 'right',
+    alignjustify: 'justify',
 };
 
 /** Commands and dialogs that only read the content, so they stay usable in readonly mode. */

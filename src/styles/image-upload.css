@@ -217,3 +217,35 @@
         flex-direction: column;
     }
 }
+
+.erag-editor .erag-editor__upload-error {
+    position: absolute;
+    z-index: 3;
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    display: flex;
+    margin: 0;
+    padding: 6px 8px;
+    align-items: center;
+    gap: 8px;
+    color: var(--erag-editor-danger-text);
+    font-size: 12px;
+    background: var(--erag-editor-surface);
+    border: 1px solid var(--erag-editor-danger-text);
+    border-radius: 6px;
+}
+
+.erag-editor .erag-editor__upload-error span {
+    flex: 1 1 auto;
+}
+
+.erag-editor .erag-editor__upload-error button {
+    padding: 0 4px;
+    color: inherit;
+    font: inherit;
+    line-height: 1;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}

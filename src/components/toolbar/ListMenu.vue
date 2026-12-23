@@ -16,6 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     close: [];
     select: [command: ListCommand, style: string];
+    remove: [command: ListCommand];
 }>();
 const root = useTemplateRef<HTMLElement>('root');
 const bulletOptions: ListStyleOption[] = [
@@ -109,6 +110,16 @@ onMounted(async () => {
                 <span class="erag-list-style-menu__marker">{{ marker }}</span>
                 <span class="erag-list-style-menu__line" />
             </span>
+        </button>
+        <button
+            v-if="active"
+            type="button"
+            class="erag-list-style-menu__remove"
+            role="menuitem"
+            @mousedown.prevent
+            @click="emit('remove', command)"
+        >
+            Remove list
         </button>
     </div>
 </template>

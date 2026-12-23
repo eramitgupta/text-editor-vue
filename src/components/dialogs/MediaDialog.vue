@@ -21,7 +21,8 @@ function save(): void {
         error.value = 'Enter a safe media URL. Embeds must use HTTPS.';
         return;
     }
-    emit('save', { ...form });
+    // `type="number"` inputs give numbers; the media value keeps sizes as strings.
+    emit('save', { ...form, width: String(form.width), height: String(form.height) });
 }
 </script>
 <template>

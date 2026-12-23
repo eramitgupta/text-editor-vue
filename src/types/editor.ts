@@ -1,7 +1,11 @@
+import type { EditorCommandName } from './commands';
 import type { EditorInit } from './config';
+import type { EditorDialogName } from './dialog';
 import type { MentionErrorSlotProps, MentionItemSlotProps, MentionQuerySlotProps } from './mention';
 
 export interface EditorSlots {
+    /** Your own toolbar, above the content. */
+    controls(props: EditorControls): unknown;
     'toolbar-start'(): unknown;
     'toolbar-end'(): unknown;
     'menubar-end'(): unknown;
@@ -23,7 +27,18 @@ export interface EditorProps {
     name?: string;
     ariaLabel?: string;
 }
-export interface EditorInstance {
+/** Drives the editor from a custom interface. Passed to the `controls` slot and set on the ref. */
+export interface EditorControls {
+    runCommand(command: EditorCommandName, value?: string): void;
+    openDialog(dialog: EditorDialogName | 'forecolor' | 'backcolor'): void;
+    /** Whether a command is on at the caret. Pass the value for blocks, fonts and font sizes. */
+    isActive(command: EditorCommandName, value?: string): boolean;
+    /** Whether a command can run now, for disabling its button. */
+    canRun(command: EditorCommandName): boolean;
+    /** The block, font family and font size at the caret. */
+    getFormats(): EditorSelectionFormats;
+}
+export interface EditorInstance extends EditorControls {
     focus(): void;
     blur(): void;
     getHtml(): string;
@@ -43,8 +58,16 @@ export interface EditorCounts {
     words: number;
     characters: number;
 }
+/** Values the toolbar dropdowns show for the caret. Empty when the caret has none. */
+export interface EditorSelectionFormats {
+    blocks: string;
+    fontfamily: string;
+    fontsize: string;
+}
+
 export interface EditorSelectionState {
     path: string;
     commands: Record<string, boolean>;
     insideTable: boolean;
+    formats: EditorSelectionFormats;
 }

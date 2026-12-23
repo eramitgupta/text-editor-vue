@@ -47,6 +47,7 @@ const COMMAND_ICONS: Record<string, string> = {
 };
 
 const DIALOG_ICONS: Record<string, string> = {
+    'cell-properties': 'table',
     source: 'code',
     preview: 'preview',
     'find-replace': 'search',

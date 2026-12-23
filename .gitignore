@@ -43,3 +43,4 @@ test-results/
 # Prettier / Eslint caches (Optional but good to ignore)
 .eslintcache
 .prettiercache
+.vitest/

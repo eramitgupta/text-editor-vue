@@ -3,10 +3,13 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from
 import { TOOLBAR_ITEMS, parseToolbar } from '../config/toolbarConfig';
 import { isReadOnlyAction } from '../constants/editorCommands';
 import { useFloatingPosition } from '../composables/useFloatingPosition';
+import { useStoredFlag } from '../composables/useStoredFlag';
 import { useToolbarOverflow } from '../composables/useToolbarOverflow';
 import type {
     EditorToolbarGroup,
+    EditorToolbarItemName,
     ListCommand,
+    EditorSelectionFormats,
     ResolvedEditorInit,
     TextCaseMode,
     TextAlignmentCommand,
@@ -27,12 +30,16 @@ const props = defineProps<{
     disabled: boolean;
     locked: boolean;
     insideTable: boolean;
+    formats?: EditorSelectionFormats;
 }>();
 const emit = defineEmits<{ command: [id: string, value?: string]; dialog: [name: string] }>();
 defineSlots<{ start(): unknown; end(): unknown }>();
 const container = useTemplateRef<HTMLElement>('container');
 const open = shallowRef<string | null>(null);
-const moreExpanded = shallowRef(false);
+/** The More row stays as the user left it, even after a page reload. */
+const { enabled: moreExpanded, toggle: toggleMore } = useStoredFlag(
+    'erag-editor:toolbar-more-open',
+);
 const selectedCase = shallowRef<TextCaseMode | null>(null);
 const selectedLineHeight = shallowRef<string | null>(null);
 const selectedListStyles = shallowRef<Record<ListCommand, string>>({
@@ -99,7 +106,7 @@ function activate(item: ToolbarItemDefinition, event: MouseEvent): void {
         if (item.dialog === 'forecolor' || item.dialog === 'backcolor')
             togglePopover(item.dialog, event);
         else emit('dialog', item.dialog);
-    } else if (item.name === 'more') moreExpanded.value = !moreExpanded.value;
+    } else if (item.name === 'more') toggleMore();
 }
 function chooseCase(mode: TextCaseMode): void {
     selectedCase.value = mode;
@@ -123,21 +130,21 @@ function chooseList(command: ListCommand, style: string): void {
     emit('command', command, style);
     open.value = null;
 }
+function removeList(command: ListCommand): void {
+    emit('command', command);
+    open.value = null;
+}
+/** Escape closes a toolbar menu and puts focus back on the button that opened it. */
+function closePopover(): void {
+    const button = popoverAnchor.value;
+    open.value = null;
+    button?.focus();
+}
+/** A click outside closes an open popover. The More row stays open until its own button is clicked. */
 function outside(event: PointerEvent): void {
     const target = event.target as Node | null;
     if (target && container.value?.contains(target)) return;
-
-    const targetElement = target instanceof Element ? target : target?.parentElement;
-    if (
-        moreExpanded.value &&
-        targetElement?.closest('.erag-editor__content-wrap, .erag-dialog-backdrop')
-    ) {
-        open.value = null;
-        return;
-    }
-
     open.value = null;
-    moreExpanded.value = false;
 }
 function isHistoryCommand(item: ToolbarItemDefinition): boolean {
     return item.command === 'undo' || item.command === 'redo';
@@ -167,13 +174,38 @@ function selectValue(item: ToolbarItemDefinition, event: Event): void {
         (event.target as HTMLSelectElement).value,
     );
 }
+/** The option that matches the caret's format, so a dropdown follows the caret. */
+function selectedOption(item: ToolbarItemDefinition): string {
+    const name = item.select as keyof EditorSelectionFormats | undefined;
+    const current = name ? normalizeFormat(props.formats?.[name] ?? '') : '';
+    if (!current) return '';
+    const match = options(item).find((option) => {
+        const value = normalizeFormat(option.value);
+        return value === current || value.split(',')[0] === current.split(',')[0];
+    });
+    return match?.value ?? '';
+}
+function normalizeFormat(value: string): string {
+    return value
+        .toLowerCase()
+        .replace(/["']/g, '')
+        .replace(/\s*,\s*/g, ',')
+        .trim();
+}
+/** The alignment button shows the icon of the caret's alignment. */
+function itemFor(name: EditorToolbarItemName): ToolbarItemDefinition {
+    const item = TOOLBAR_ITEMS[name];
+    if (name !== 'alignment') return item;
+    const icon = TOOLBAR_ITEMS[selectedAlignment.value].icon;
+    return icon ? { ...item, icon } : item;
+}
 function options(item: ToolbarItemDefinition): { label: string; value: string }[] {
     if (item.select === 'blocks') return props.config.blockFormats;
     if (item.select === 'fontfamily') return props.config.fontFamilyFormats;
     return props.config.fontSizeFormats;
 }
 function chooseColor(type: string, color: string): void {
-    emit('command', type, color || (type === 'forecolor' ? '#000000' : 'transparent'));
+    emit('command', type, color);
     open.value = null;
 }
 onMounted(() => document.addEventListener('pointerdown', outside));
@@ -209,6 +241,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
                     class="erag-toolbar__select"
                     :aria-label="TOOLBAR_ITEMS[name].label"
                     :disabled="isDisabled(TOOLBAR_ITEMS[name])"
+                    :value="selectedOption(TOOLBAR_ITEMS[name])"
                     @mousedown="$emit('command', 'saveSelection')"
                     @change="selectValue(TOOLBAR_ITEMS[name], $event)"
                 >
@@ -223,7 +256,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
                 </select>
                 <ToolbarButton
                     v-else-if="available(TOOLBAR_ITEMS[name])"
-                    :item="TOOLBAR_ITEMS[name]"
+                    :item="itemFor(name)"
                     :active="isActive(TOOLBAR_ITEMS[name])"
                     :available="isAvailable(TOOLBAR_ITEMS[name])"
                     :disabled="isDisabled(TOOLBAR_ITEMS[name])"
@@ -263,6 +296,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
                         class="erag-toolbar__select erag-toolbar__select--overflow"
                         :aria-label="TOOLBAR_ITEMS[name].label"
                         :disabled="isDisabled(TOOLBAR_ITEMS[name])"
+                        :value="selectedOption(TOOLBAR_ITEMS[name])"
                         @mousedown="$emit('command', 'saveSelection')"
                         @change="selectValue(TOOLBAR_ITEMS[name], $event)"
                     >
@@ -277,7 +311,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
                     </select>
                     <ToolbarButton
                         v-else
-                        :item="TOOLBAR_ITEMS[name]"
+                        :item="itemFor(name)"
                         :active="isActive(TOOLBAR_ITEMS[name])"
                         :available="isAvailable(TOOLBAR_ITEMS[name])"
                         :disabled="isDisabled(TOOLBAR_ITEMS[name])"
@@ -303,20 +337,20 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
                 v-if="open === 'casechange'"
                 :mode="selectedCase"
                 @select="chooseCase"
-                @close="open = null"
+                @close="closePopover"
             />
             <LineHeightMenu
                 v-if="open === 'lineheight'"
                 :options="config.lineHeightFormats"
                 :selected="selectedLineHeight"
                 @select="chooseLineHeight"
-                @close="open = null"
+                @close="closePopover"
             />
             <AlignmentMenu
                 v-if="open === 'alignment'"
                 :selected="selectedAlignment"
                 @select="chooseAlignment"
-                @close="open = null"
+                @close="closePopover"
             />
             <ListMenu
                 v-if="openListCommand"
@@ -324,7 +358,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
                 :active="selectedList === openListCommand"
                 :selected-style="selectedListStyles[openListCommand]"
                 @select="chooseList"
-                @close="open = null"
+                @remove="removeList"
+                @close="closePopover"
             />
             <ColorPalette
                 v-if="open === 'backcolor'"

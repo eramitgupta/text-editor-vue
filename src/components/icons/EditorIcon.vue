@@ -48,6 +48,15 @@ defineProps<{ name: string; size?: number }>();
         <template v-else-if="name === 'chevron-down'">
             <path d="m6 9 6 6 6-6" />
         </template>
+        <template v-else-if="name === 'align-center'">
+            <path d="M4 6h16M6 10h12M4 14h16M6 18h12" />
+        </template>
+        <template v-else-if="name === 'align-right'">
+            <path d="M4 6h16M8 10h12M4 14h16M8 18h12" />
+        </template>
+        <template v-else-if="name === 'align-justify'">
+            <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+        </template>
         <template v-else-if="name.includes('align')">
             <path d="M4 6h16M4 10h12M4 14h16M4 18h12" />
         </template>

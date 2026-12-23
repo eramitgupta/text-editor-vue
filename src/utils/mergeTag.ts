@@ -1,4 +1,4 @@
-import type { MergeTagItem, MergeTagQueryMatch, NativeEditorCommand } from '../types';
+import type { MergeTagItem, MergeTagQueryMatch } from '../types';
 import { placeCaretAfterAtom } from './selection';
 
 const MERGE_TAG_PATTERN = /\{\{([^{}\n\r]*)$/u;
@@ -94,7 +94,6 @@ export function normalizeMergeTagElement(element: Element): boolean {
 export function removeAdjacentMergeTag(
     root: HTMLElement,
     direction: 'backward' | 'forward',
-    executeCommand: NativeEditorCommand,
 ): MergeTagItem | null {
     const selection = window.getSelection();
     if (!selection?.rangeCount || !selection.isCollapsed) return null;
@@ -112,7 +111,7 @@ export function removeAdjacentMergeTag(
     deletionRange.selectNode(tag);
     selection.removeAllRanges();
     selection.addRange(deletionRange);
-    if (!executeCommand('delete')) deletionRange.deleteContents();
+    deletionRange.deleteContents();
     selection.collapseToEnd();
     return item;
 }

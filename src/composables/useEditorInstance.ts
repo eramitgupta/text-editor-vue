@@ -1,6 +1,7 @@
 import type { ComputedRef } from 'vue';
-import type { EditorInstance, NativeEditorCommand } from '../types';
-import { escapeHtml, insertAtSelection } from '../utils/html';
+import type { EditorControls, EditorInstance } from '../types';
+import { insertText as insertPlainText } from '../core/insert';
+import { insertAtSelection } from '../utils/html';
 import type { useEditor } from './useEditor';
 import type { useEditorSelection } from './useEditorSelection';
 import type { useInlineImageUpload } from './useInlineImageUpload';
@@ -11,9 +12,7 @@ interface EditorInstanceOptions {
     inlineImageUpload: ReturnType<typeof useInlineImageUpload>;
     locked: ComputedRef<boolean>;
     syncInput: () => void;
-    runCommand: (id: string) => void;
-    executeCommand: NativeEditorCommand;
-    openDialog: (name: string) => void;
+    controls: EditorControls;
 }
 
 export function useEditorInstance(options: EditorInstanceOptions): EditorInstance {
@@ -34,13 +33,23 @@ export function useEditorInstance(options: EditorInstanceOptions): EditorInstanc
         options.syncInput();
     }
 
+    /** Inserts plain text as is, so leading and trailing spaces are kept. */
+    function insertText(value: string): void {
+        if (!options.editor.root.value || options.locked.value) return;
+        options.selection.restore();
+        insertPlainText(options.editor.root.value, value);
+        options.syncInput();
+    }
+
     function selectAll(): void {
         focus();
-        options.executeCommand('selectAll');
+        const root = options.editor.root.value;
+        if (root) root.ownerDocument.getSelection()?.selectAllChildren(root);
         options.selection.update();
     }
 
     return {
+        ...options.controls,
         focus,
         blur: () => options.editor.root.value?.blur(),
         getHtml: options.editor.sync,
@@ -48,12 +57,12 @@ export function useEditorInstance(options: EditorInstanceOptions): EditorInstanc
         getText: options.editor.getText,
         clear: () => setHtml(''),
         insertHtml,
-        insertText: (value) => insertHtml(escapeHtml(value)),
+        insertText,
         selectAll,
-        undo: () => options.runCommand('undo'),
-        redo: () => options.runCommand('redo'),
-        openSourceCode: () => options.openDialog('source'),
-        openPreview: () => options.openDialog('preview'),
+        undo: () => options.controls.runCommand('undo'),
+        redo: () => options.controls.runCommand('redo'),
+        openSourceCode: () => options.controls.openDialog('source'),
+        openPreview: () => options.controls.openDialog('preview'),
         getRootElement: () => options.editor.root.value,
     };
 }

@@ -15,30 +15,10 @@ export function focusableElements(container: HTMLElement): HTMLElement[] {
         ),
     ];
 }
-export function replaceTextInElement(
-    element: HTMLElement,
-    search: RegExp,
-    replacement: string,
-    replaceAll: boolean,
-): void {
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    let node = walker.nextNode();
-    while (node) {
-        const value = node.textContent ?? '';
-        const next = value.replace(search, replacement);
-        if (next !== value) {
-            node.textContent = next;
-            if (!replaceAll) return;
-        }
-        node = walker.nextNode();
-    }
-}
-
 const PHRASING_BLOCK_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,pre';
 const BLOCK_SELECTOR =
     'address,article,aside,blockquote,details,div,dl,fieldset,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hr,nav,ol,p,pre,section,table,ul';
 const CONTENT_SELECTOR = 'img,video,audio,iframe,input,[contenteditable="false"]';
-const REDUNDANT_STYLE_PROPERTIES = ['font-family', 'font-size', 'font-weight', 'font-style'];
 
 interface SelectionSnapshot {
     startContainer: Node;
@@ -83,32 +63,6 @@ export function liftNestedBlocks(block: Element | null): void {
         inlineRun.append(child);
     }
     block.replaceWith(...parts.filter((part) => !inlineRuns.has(part) || hasContent(part)));
-    restoreSnapshot(snapshot);
-}
-
-/**
- * Chrome copies inherited font styles onto `<span style>` wrappers when it moves
- * paragraphs (list toggles, indent, outdent). Drop the declarations that do not change
- * the computed style of spans in the range, and unwrap spans left without attributes.
- */
-export function removeRedundantInlineStyles(root: HTMLElement, range: Range | null): void {
-    if (!range) return;
-    const snapshot = snapshotSelection();
-    for (const span of root.querySelectorAll<HTMLElement>('span[style]')) {
-        if (!range.intersectsNode(span) || span.matches(CONTENT_SELECTOR)) continue;
-        for (const property of REDUNDANT_STYLE_PROPERTIES) {
-            const value = span.style.getPropertyValue(property);
-            if (!value) continue;
-            const priority = span.style.getPropertyPriority(property);
-            const computed = getComputedStyle(span).getPropertyValue(property);
-            span.style.removeProperty(property);
-            if (getComputedStyle(span).getPropertyValue(property) !== computed) {
-                span.style.setProperty(property, value, priority);
-            }
-        }
-        if (!span.style.length) span.removeAttribute('style');
-        if (!span.attributes.length) span.replaceWith(...span.childNodes);
-    }
     restoreSnapshot(snapshot);
 }
 

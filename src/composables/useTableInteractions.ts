@@ -7,6 +7,7 @@ import {
     type ComputedRef,
     type Ref,
 } from 'vue';
+import { dropSingleSpans, tableGrid } from '../commands/tableCommands';
 
 export type TableResizeHandle = 'north-west' | 'north-east' | 'south-west' | 'south-east';
 
@@ -103,23 +104,8 @@ export function useTableInteractions(
     function selectCells(anchor: HTMLTableCellElement, current: HTMLTableCellElement): void {
         const table = anchor.closest('table');
         if (!(table instanceof HTMLTableElement) || current.closest('table') !== table) return;
-        const anchorRow = anchor.parentElement as HTMLTableRowElement | null;
-        const currentRow = current.parentElement as HTMLTableRowElement | null;
-        if (!anchorRow || !currentRow) return;
-
-        const firstRow = Math.min(anchorRow.rowIndex, currentRow.rowIndex);
-        const lastRow = Math.max(anchorRow.rowIndex, currentRow.rowIndex);
-        const firstColumn = Math.min(anchor.cellIndex, current.cellIndex);
-        const lastColumn = Math.max(anchor.cellIndex, current.cellIndex);
-        const cells: HTMLTableCellElement[] = [];
-        for (let rowIndex = firstRow; rowIndex <= lastRow; rowIndex += 1) {
-            const row = table.rows.item(rowIndex);
-            if (!row) continue;
-            for (let columnIndex = firstColumn; columnIndex <= lastColumn; columnIndex += 1) {
-                const cell = row.cells.item(columnIndex);
-                if (cell) cells.push(cell);
-            }
-        }
+        const cells = cellsInRectangle(table, anchor, current);
+        if (cells.length === 0) return;
 
         selectedTable.value = table;
         selectedCell.value = current;
@@ -156,11 +142,14 @@ export function useTableInteractions(
             clear();
             return;
         }
+        // A command such as Delete column can remove selected cells; their boxes go with them.
+        const cells = selectedCells.value.filter((cell) => cell.isConnected);
+        if (cells.length !== selectedCells.value.length) selectedCells.value = cells;
+        if (selectedCell.value && !selectedCell.value.isConnected)
+            selectedCell.value = cells[0] ?? null;
         const hostRect = host.getBoundingClientRect();
         tableBox.value = relativeBox(table.getBoundingClientRect(), hostRect);
-        cellBoxes.value = selectedCells.value
-            .filter((cell) => cell.isConnected)
-            .map((cell) => relativeBox(cell.getBoundingClientRect(), hostRect));
+        cellBoxes.value = cells.map((cell) => relativeBox(cell.getBoundingClientRect(), hostRect));
     }
 
     function resizeStart(event: PointerEvent, handle: TableResizeHandle): void {
@@ -220,12 +209,9 @@ export function useTableInteractions(
         );
         const firstCell = orderedCells[0];
         if (!firstCell) return false;
-        const rows = cells
-            .map((cell) => (cell.parentElement as HTMLTableRowElement | null)?.rowIndex)
-            .filter((index): index is number => index !== undefined);
-        const columns = cells.map((cell) => cell.cellIndex);
-        const rowSpan = Math.max(...rows) - Math.min(...rows) + 1;
-        const columnSpan = Math.max(...columns) - Math.min(...columns) + 1;
+        const area = cellArea(tableGrid(table), cells);
+        const rowSpan = area.bottom - area.top + 1;
+        const columnSpan = area.right - area.left + 1;
 
         for (const cell of orderedCells.slice(1)) {
             if (cell.textContent?.trim()) {
@@ -236,6 +222,7 @@ export function useTableInteractions(
         }
         firstCell.rowSpan = rowSpan;
         firstCell.colSpan = columnSpan;
+        dropSingleSpans(firstCell);
         selectedCell.value = firstCell;
         selectedCells.value = [firstCell];
         saveCellRange(firstCell);
@@ -355,4 +342,63 @@ function normalizeColor(document: Document, color: string): string {
     const probe = document.createElement('span');
     probe.style.backgroundColor = color;
     return probe.style.backgroundColor;
+}
+
+interface CellArea {
+    top: number;
+    bottom: number;
+    left: number;
+    right: number;
+}
+
+/** The grid slots the given cells cover, as one rectangle. */
+function cellArea(grid: HTMLTableCellElement[][], cells: HTMLTableCellElement[]): CellArea {
+    const area: CellArea = { top: Infinity, bottom: -1, left: Infinity, right: -1 };
+    grid.forEach((slots, row) =>
+        slots.forEach((cell, column) => {
+            if (!cells.includes(cell)) return;
+            area.top = Math.min(area.top, row);
+            area.bottom = Math.max(area.bottom, row);
+            area.left = Math.min(area.left, column);
+            area.right = Math.max(area.right, column);
+        }),
+    );
+    return area;
+}
+
+/**
+ * The cells of the rectangle between two cells, by their visual position. The rectangle
+ * grows to take in a merged cell that only partly overlaps it, so it never cuts one in two.
+ */
+export function cellsInRectangle(
+    table: HTMLTableElement,
+    anchor: HTMLTableCellElement,
+    current: HTMLTableCellElement,
+): HTMLTableCellElement[] {
+    const grid = tableGrid(table);
+    const area = cellArea(grid, [anchor, current]);
+    if (area.bottom < 0) return [];
+    let grown = true;
+    while (grown) {
+        const inside = new Set<HTMLTableCellElement>();
+        for (let row = area.top; row <= area.bottom; row += 1)
+            for (let column = area.left; column <= area.right; column += 1) {
+                const cell = grid[row]?.[column];
+                if (cell) inside.add(cell);
+            }
+        const next = cellArea(grid, [...inside]);
+        grown =
+            next.top < area.top ||
+            next.bottom > area.bottom ||
+            next.left < area.left ||
+            next.right > area.right;
+        Object.assign(area, next);
+    }
+    const cells: HTMLTableCellElement[] = [];
+    for (let row = area.top; row <= area.bottom; row += 1)
+        for (let column = area.left; column <= area.right; column += 1) {
+            const cell = grid[row]?.[column];
+            if (cell && !cells.includes(cell)) cells.push(cell);
+        }
+    return cells;
 }

@@ -9,7 +9,12 @@ import {
     watch,
 } from 'vue';
 import { executeAsyncEditorCommand, executeEditorCommand } from '../commands/commandRegistry';
-import { handleChecklistKeydown, syncChecklistCheckbox } from '../commands/checklistCommands';
+import {
+    formatCommandForInput,
+    handleBeforeInput as writeInput,
+    unlink as removeLinks,
+} from '../core';
+import { handleChecklistKeydown } from '../commands/checklistCommands';
 import {
     applyCellProperties,
     applyTableProperties,
@@ -17,17 +22,18 @@ import {
     getTableProperties,
     navigateTableCell,
 } from '../commands/tableCommands';
-import { insertLink, insertMedia, insertTable } from '../commands/insertCommands';
+import { insertLink, insertMedia, insertTable, updateLink } from '../commands/insertCommands';
 import { READ_ONLY_COMMANDS, READ_ONLY_DIALOGS } from '../constants/editorCommands';
 import { DIALOG_SHORTCUTS, KEYBOARD_SHORTCUTS } from '../constants/keyboardShortcuts';
 import { useEditor } from '../composables/useEditor';
 import { useEditorConfig } from '../composables/useEditorConfig';
+import { useEditorControls } from '../composables/useEditorControls';
+import { useChecklistCheckboxes } from '../composables/useChecklistCheckboxes';
 import { useEditorHistory } from '../composables/useEditorHistory';
 import { useEditorInstance } from '../composables/useEditorInstance';
 import { useEditorPaste } from '../composables/useEditorPaste';
 import { useEditorResize } from '../composables/useEditorResize';
 import { useEditorSelection } from '../composables/useEditorSelection';
-import { useNativeEditorCommand } from '../composables/useNativeEditorCommand';
 import { useFullscreen } from '../composables/useFullscreen';
 import { useImageResize } from '../composables/useImageResize';
 import { useTableInteractions } from '../composables/useTableInteractions';
@@ -49,8 +55,8 @@ import type {
     MenuItemDefinition,
 } from '../types';
 import { formatDateTime, mergeDateTimeFormats } from '../utils/dateTime';
-import { insertAtSelection } from '../utils/html';
-import { selectNodeContents } from '../utils/selection';
+import { insertAtSelection, repairHtmlStructure } from '../utils/html';
+import { isSelectionInside, selectNodeContents } from '../utils/selection';
 import { cssUnit } from '../utils/units';
 import EditorContent from './EditorContent.vue';
 import EditorDialogs from './EditorDialogs.vue';
@@ -77,8 +83,6 @@ const emit = defineEmits<EditorEmits>();
 defineSlots<EditorSlots>();
 const config = useEditorConfig(() => props.init);
 const editor = useEditor(config, props.modelValue);
-const { execute: executeNativeCommand } = useNativeEditorCommand();
-const history = useEditorHistory(editor.root);
 const selection = useEditorSelection(editor.root);
 const shell = useTemplateRef<HTMLElement>('shell');
 const contentWrap = useTemplateRef<HTMLElement>('contentWrap');
@@ -90,6 +94,11 @@ const { toggle: toggleFullscreen } = useFullscreen(shell);
 const locked = computed(() => props.disabled || props.readonly || config.value.readonly);
 const sourceCodeEditable = computed(() => config.value.sourceCodeEditable && !locked.value);
 const inlineImageUpload = useInlineImageUpload(editor.root, config, locked, syncInput);
+const history = useEditorHistory({
+    root: editor.root,
+    write: (html) => editor.restoreHtml(html),
+    changed: () => syncInput(),
+});
 const editorResize = useEditorResize(shell, config, locked, (height) => emit('resize', { height }));
 const imageResizeLocked = computed(() => locked.value || !config.value.imageResize);
 const imageResize = useImageResize(
@@ -99,6 +108,7 @@ const imageResize = useImageResize(
     syncInput,
     (image) => emit('image-remove', image),
 );
+useChecklistCheckboxes(editor.root, locked, () => syncInput());
 const tableInteractions = useTableInteractions(editor.root, contentWrap, locked, syncInput);
 const menubar = computed(() => config.value.menubar);
 const toolbar = computed(() => config.value.toolbar);
@@ -106,7 +116,7 @@ const statusbar = computed(() => config.value.statusbar);
 const mentionConfig = computed(() => config.value.mentions);
 const mergeTagConfig = computed(() => config.value.mergeTags);
 const mentions = useMentions(
-    { root: editor.root, config: mentionConfig, locked, executeCommand: executeNativeCommand },
+    { root: editor.root, config: mentionConfig, locked },
     {
         search: (event) => emit('mention-search', event),
         select: (event) => emit('mention-select', event),
@@ -115,7 +125,7 @@ const mentions = useMentions(
     },
 );
 const mergeTags = useMergeTags(
-    { root: editor.root, config: mergeTagConfig, locked, executeCommand: executeNativeCommand },
+    { root: editor.root, config: mergeTagConfig, locked },
     {
         select: (event) => emit('merge-tag-select', event),
         remove: (event) => emit('merge-tag-remove', event),
@@ -130,12 +140,13 @@ const mergeTagSidebar = useMergeTagSidebar(
         insert: mergeTags.insert,
     },
 );
-const { handlePaste } = useEditorPaste({
+const { handlePaste, uploadError, dismissUploadError } = useEditorPaste({
     editor,
     selection,
     config,
     locked,
     emitPaste: (event) => emit('paste', event),
+    emitUploadError: (event) => emit('image-upload-error', event),
     onChange: () => {
         syncInput();
         mentions.handleInput();
@@ -150,7 +161,11 @@ const activeCommands = computed<Record<string, boolean>>(() => ({
     ...selection.state.value.commands,
     ...(imageResize.box.value ? imageResize.activeCommands.value : {}),
 }));
-const wordCountData = useWordCount(editor.root, selection.savedRange);
+const wordCountData = useWordCount(
+    editor.root,
+    selection.savedRange,
+    computed(() => dialog.value === 'word-count'),
+);
 const cellPropertiesInitial = computed(() =>
     getCellProperties(editor.root.value, selection.savedRange.value),
 );
@@ -175,7 +190,7 @@ watch(
         if (value !== editor.sync()) {
             inlineImageUpload.discard();
             editor.setHtml(value, true);
-            history.reset();
+            history.reset(editor.sync());
         }
     },
 );
@@ -194,7 +209,7 @@ watch(
 function ready(root: HTMLElement): void {
     editor.connect(root);
     selection.update();
-    history.update();
+    history.reset(editor.sync());
     emit('ready', root);
     if (config.value.autofocus && !locked.value) nextTick(() => root.focus());
 }
@@ -204,15 +219,21 @@ function syncInput(event?: InputEvent): void {
         lastPublished.value = value;
         emit('update:modelValue', value);
     }
+    history.record(value, event);
     if (event) emit('input', event);
     selection.update();
-    history.update();
     imageResize.refresh();
+    tableInteractions.refresh();
 }
 function handleInput(event: InputEvent): void {
     syncInput(event);
     mentions.handleInput();
     mergeTags.handleInput();
+}
+/** Highlighted table cells take a background or merge as one block. */
+function runOnSelectedCells(id: string, value?: string): boolean {
+    if (id === 'backcolor') return tableInteractions.applyCellBackground(value ?? 'transparent');
+    return id === 'mergeCells' && tableInteractions.mergeSelectedCells();
 }
 function restoreAndRun(id: string, value?: string): void {
     if ((locked.value && !READ_ONLY_COMMANDS.has(id)) || !editor.root.value) return;
@@ -220,7 +241,7 @@ function restoreAndRun(id: string, value?: string): void {
         selection.save();
         return;
     }
-    if (id === 'backcolor' && tableInteractions.applyCellBackground(value ?? 'transparent')) return;
+    if (runOnSelectedCells(id, value)) return;
     if (imageResize.executeCommand(id)) return;
     selection.restore();
     if (id === 'imageUpload') {
@@ -231,6 +252,7 @@ function restoreAndRun(id: string, value?: string): void {
         void inlineImageUpload.close().then(() => restoreAndRun(id, value));
         return;
     }
+    if (id === 'undo' || id === 'redo') return void history[id]();
     if (id === 'insertMergeTag') {
         const item = config.value.mergeTags.items.find((entry) => entry.value === value);
         if (item) mergeTags.insert(item);
@@ -238,11 +260,6 @@ function restoreAndRun(id: string, value?: string): void {
     }
     if (id === 'fullscreen') {
         void toggleFullscreen();
-        return;
-    }
-    if (id === 'new') {
-        editorInstance.setHtml('');
-        history.reset();
         return;
     }
     if (id === 'dateTime') {
@@ -256,12 +273,13 @@ function restoreAndRun(id: string, value?: string): void {
         return;
     }
     if (['cut', 'copy', 'paste', 'pasteText'].includes(id)) {
-        void executeAsyncEditorCommand(editor.root.value, id, executeNativeCommand).then(() =>
-            syncInput(),
-        );
+        void executeAsyncEditorCommand(editor.root.value, id).then(() => syncInput());
         return;
     }
-    if (executeEditorCommand(editor.root.value, id, value, executeNativeCommand)) syncInput();
+    const root = editor.root.value;
+    // Sync even when a command reports no change, so the DOM and the saved value never drift apart.
+    history.batch(() => executeEditorCommand(root, id, value));
+    syncInput();
 }
 function openDialog(name: string): void {
     if (locked.value && !READ_ONLY_DIALOGS.has(name)) return;
@@ -289,24 +307,14 @@ function saveLink(value: LinkValue): void {
     if (!editor.root.value) return;
     selection.restore();
     const anchor = getSelectedAnchor();
-    if (anchor) {
-        anchor.href = value.url;
-        anchor.textContent = value.text || value.url;
-        anchor.title = value.title;
-        if (value.target === '_blank') {
-            anchor.target = '_blank';
-            anchor.rel = 'noopener noreferrer';
-        } else {
-            anchor.removeAttribute('target');
-            anchor.removeAttribute('rel');
-        }
-    } else insertLink(editor.root.value, value, config.value.relativeUrls);
+    if (anchor) updateLink(anchor, value);
+    else insertLink(editor.root.value, value, config.value.relativeUrls);
     syncInput();
     closeDialog();
 }
 function unlink(): void {
     if (!selectNodeContents(getSelectedAnchor())) selection.restore();
-    executeNativeCommand('unlink');
+    if (editor.root.value) removeLinks(editor.root.value);
     syncInput();
     closeDialog();
 }
@@ -331,7 +339,7 @@ function saveSource(value: string): void {
         closeDialog();
         return;
     }
-    editor.setHtml(editor.clean(value), false);
+    editor.setHtml(repairHtmlStructure(editor.clean(value)), false);
     syncInput();
     closeDialog();
 }
@@ -369,12 +377,9 @@ function insertTemplate(item: EditorTemplateItem): void {
     emit('template-insert', { item: { ...item } });
     closeDialog();
 }
+/** An empty colour removes the colour instead of painting the text black. */
 function applyDialogColor(color: string): void {
-    if (dialogMode.value)
-        restoreAndRun(
-            dialogMode.value,
-            color || (dialogMode.value === 'forecolor' ? '#000000' : 'transparent'),
-        );
+    if (dialogMode.value) restoreAndRun(dialogMode.value, color);
     closeDialog();
 }
 function commandShortcut(event: KeyboardEvent): boolean {
@@ -413,12 +418,28 @@ function handleKeydown(event: KeyboardEvent): void {
     )
         event.preventDefault();
 }
+/** Enter, and typing that needs a paragraph or a pending format, are written by the editor. */
+function handleBeforeInput(event: InputEvent): void {
+    history.handleBeforeInput(event);
+    const root = editor.root.value;
+    if (event.defaultPrevented || locked.value || !root) return;
+    const command = formatCommandForInput(event);
+    if (command) {
+        event.preventDefault();
+        restoreAndRun(command);
+    } else if (writeInput(root, event)) {
+        syncInput();
+        mentions.handleInput();
+        mergeTags.handleInput();
+    }
+}
 function selectionChanged(): void {
+    history.rememberSelection();
     selection.update();
     mentions.handleSelectionChange();
     mergeTags.handleSelectionChange();
     const current = window.getSelection();
-    if (current) emit('selection-change', current);
+    if (current && isSelectionInside(editor.root.value)) emit('selection-change', current);
 }
 function handleBlur(event: FocusEvent): void {
     emit('blur', event);
@@ -429,7 +450,6 @@ function handleBlur(event: FocusEvent): void {
     }
 }
 function handleEditorClick(event: MouseEvent): void {
-    if (editor.root.value && syncChecklistCheckbox(editor.root.value, event)) syncInput();
     imageResize.selectFromEvent(event);
     emit('click', event);
 }
@@ -441,19 +461,24 @@ function handleTableContextAction(action: TableContextAction): void {
         openDialog(action);
         return;
     }
-    if (action === 'mergeCells' && tableInteractions.mergeSelectedCells()) return;
     restoreAndRun(action);
     nextTick(() => tableInteractions.refresh());
 }
+const controls = useEditorControls({
+    selection: selection.state,
+    activeCommands,
+    availableCommands,
+    locked,
+    runCommand: restoreAndRun,
+    openDialog,
+});
 const editorInstance = useEditorInstance({
     editor,
     selection,
     inlineImageUpload,
     locked,
     syncInput,
-    runCommand: restoreAndRun,
-    executeCommand: executeNativeCommand,
-    openDialog,
+    controls,
 });
 defineExpose(editorInstance);
 onMounted(() => document.addEventListener('selectionchange', selectionChanged));
@@ -468,6 +493,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
             'erag-is-disabled': props.disabled,
             'erag-is-readonly': locked && !props.disabled,
             'erag-editor--toolbar-first': !menubar && Boolean(toolbar),
+            'erag-editor--headless': config.headless,
         }"
         :style="shellStyle"
     >
@@ -511,6 +537,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
             :active-commands="activeCommands"
             :available-commands="availableCommands"
             :inside-table="selection.state.value.insideTable"
+            :formats="selection.state.value.formats"
             @command="restoreAndRun"
             @dialog="openDialog"
             ><template
@@ -522,6 +549,10 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
                 #end
                 ><slot name="toolbar-end" /></template
         ></EditorToolbar>
+        <slot
+            name="controls"
+            v-bind="controls"
+        />
         <div
             ref="contentWrap"
             class="erag-editor__content-wrap"
@@ -532,6 +563,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
                 :disabled="props.disabled"
                 :readonly="locked"
                 :placeholder="config.placeholder"
+                :empty="editor.empty.value"
                 :spellcheck="config.spellcheck"
                 :direction="config.direction"
                 :content-class="config.contentClass"
@@ -542,10 +574,25 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
                 @focus="emit('focus', $event)"
                 @blur="handleBlur"
                 @input="handleInput"
+                @beforeinput="handleBeforeInput"
                 @keydown="handleKeydown"
                 @paste="handlePaste"
                 @selectionchange="selectionChanged"
             />
+            <p
+                v-if="uploadError"
+                class="erag-editor__upload-error"
+                role="alert"
+            >
+                <span>{{ uploadError }}</span>
+                <button
+                    type="button"
+                    aria-label="Dismiss upload error"
+                    @click="dismissUploadError"
+                >
+                    ×
+                </button>
+            </p>
             <ImageResizeOverlay
                 v-if="imageResize.box.value"
                 :box="imageResize.box.value"

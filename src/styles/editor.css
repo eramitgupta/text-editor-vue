@@ -9,6 +9,10 @@
     overflow: visible;
     container-name: erag-editor;
     container-type: inline-size;
+}
+
+/* The default look. Headless mode skips it, so any style from the page applies as it is. */
+.erag-editor:where(:not(.erag-editor--headless)) {
     color: var(--erag-editor-text-color);
     font:
         14px/1.45 -apple-system,
@@ -27,17 +31,20 @@
     box-sizing: border-box;
 }
 
-.erag-editor:focus-within {
+.erag-editor:where(:not(.erag-editor--headless)):focus-within {
     border-color: var(--erag-editor-focus-color);
     box-shadow: 0 0 0 2px rgb(37 99 235 / 9%);
 }
 
 .erag-editor.erag-is-disabled {
     opacity: 0.64;
+}
+
+.erag-editor.erag-is-disabled:where(:not(.erag-editor--headless)) {
     background: var(--erag-editor-panel);
 }
 
-.erag-editor.erag-is-readonly .erag-editor__content {
+.erag-editor.erag-is-readonly:where(:not(.erag-editor--headless)) .erag-editor__content {
     background: var(--erag-editor-surface-muted);
 }
 
@@ -52,22 +59,43 @@
     width: 100%;
     height: 100%;
     overflow: auto;
+}
+
+.erag-editor__canvas:where(:not(.erag-editor--headless *)) {
     background: var(--erag-editor-surface);
 }
 
 .erag-editor__content {
     min-height: 100%;
-    padding: 22px 24px;
     overflow-wrap: anywhere;
-    color: var(--erag-editor-text-color);
-    background: var(--erag-editor-surface);
     outline: none;
 }
 
-.erag-editor__content:empty::before {
+.erag-editor__content:where(:not(.erag-editor--headless *)) {
+    padding: 22px 24px;
+    color: var(--erag-editor-text-color);
+    background: var(--erag-editor-surface);
+}
+
+.erag-editor__content:empty::before,
+.erag-editor__content.erag-is-empty::before {
     color: var(--erag-editor-text-subtle);
     pointer-events: none;
     content: attr(data-erag-placeholder);
+}
+
+/* Sits over the empty first line without pushing it down. */
+.erag-editor__content.erag-is-empty::before {
+    float: left;
+    height: 0;
+    margin-block-start: 0.5em;
+}
+
+/* Fullscreen leaves the page behind, so headless needs its own background and text colour. */
+.erag-editor--headless:fullscreen,
+.erag-editor--headless.erag-editor--fullscreen {
+    color: var(--erag-editor-text-color);
+    background: var(--erag-editor-surface);
 }
 
 .erag-editor__content a {
@@ -415,7 +443,7 @@
 }
 
 @media (max-width: 560px) {
-    .erag-editor__content {
+    .erag-editor__content:where(:not(.erag-editor--headless *)) {
         padding: 16px;
     }
 

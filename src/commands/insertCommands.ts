@@ -14,6 +14,18 @@ export function insertLink(root: HTMLElement, value: LinkValue, allowRelative: b
         `<a href="${escapeAttribute(value.url)}"${title}${target}>${escapeHtml(text)}</a>`,
     );
 }
+export function updateLink(anchor: HTMLAnchorElement, value: LinkValue): void {
+    anchor.href = value.url;
+    anchor.textContent = value.text || value.url;
+    anchor.title = value.title;
+    if (value.target === '_blank') {
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+    } else {
+        anchor.removeAttribute('target');
+        anchor.removeAttribute('rel');
+    }
+}
 export function insertImage(
     root: HTMLElement,
     value: ImageValue,

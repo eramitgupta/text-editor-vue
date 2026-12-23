@@ -1,4 +1,4 @@
-import { defaultEditorConfig } from '../config/defaultConfig';
+import { defaultEditorConfig, HEADLESS_DEFAULTS } from '../config/defaultConfig';
 import { normalizeMentionConfig } from '../config/mentionConfig';
 import { normalizeMergeTagConfig } from '../config/mergeTagConfig';
 import { normalizeEditorTemplatesConfig } from '../config/templateConfig';
@@ -63,7 +63,10 @@ export function normalizeEditorConfig(init?: EditorInit): ResolvedEditorInit {
         }
         delete normalized[alias];
     }
-    return deepMerge(defaultEditorConfig, {
+    const defaults = init.headless
+        ? deepMerge(defaultEditorConfig, HEADLESS_DEFAULTS)
+        : defaultEditorConfig;
+    return deepMerge(defaults, {
         ...normalized,
         mentions: normalizeMentionConfig(init.mentions),
         mergeTags: normalizeMergeTagConfig(init.mergeTags),

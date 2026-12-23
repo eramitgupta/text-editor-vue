@@ -37,6 +37,7 @@ If this package saves you time, a star on GitHub helps other developers find it.
 - 🔍 **Document tools** — find and replace, word and character counts, source-code editing, preview, fullscreen, visual aids, show blocks, and editor-only printing.
 - ⚙️ **Flexible configuration** — reactive options for toolbars, menus, plugins, formats, colors, dimensions, uploads, content styles, sanitization, URLs, mentions, merge tags, and templates.
 - 🔌 **Complete Vue API** — `v-model`, typed props, events, slots, exposed methods, runtime configuration updates, disabled mode, and readonly mode.
+- 🧱 **Headless mode** — `headless: true` hides the built-in interface, and the `controls` slot gives your own toolbar typed commands and live state.
 - ⌨️ **Keyboard support** — editor shortcuts, accessible menu navigation, dialog focus management, table navigation, and suggestion controls.
 - ♿ **Accessible controls** — ARIA labels, roles, live regions, focus restoration, active states, disabled states, and screen-reader-friendly interactions.
 - 🧼 **Paste cleanup** — sanitized formatted HTML, plain-text paste, pasted-image upload, unsafe attribute removal, and practical Word and Google Docs normalization.
