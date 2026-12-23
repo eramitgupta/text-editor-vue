@@ -41,6 +41,7 @@ export function useEditorSelection(root: Ref<HTMLElement | null>) {
                         'strikethrough',
                         'superscript',
                         'subscript',
+                        'inlineCode',
                         'alignleft',
                         'aligncenter',
                         'alignright',
