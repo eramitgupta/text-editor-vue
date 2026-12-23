@@ -27,6 +27,7 @@ import { READ_ONLY_COMMANDS, READ_ONLY_DIALOGS } from '../constants/editorComman
 import { DIALOG_SHORTCUTS, KEYBOARD_SHORTCUTS } from '../constants/keyboardShortcuts';
 import { useEditor } from '../composables/useEditor';
 import { useEditorConfig } from '../composables/useEditorConfig';
+import { useEditorControls } from '../composables/useEditorControls';
 import { useChecklistCheckboxes } from '../composables/useChecklistCheckboxes';
 import { useEditorHistory } from '../composables/useEditorHistory';
 import { useEditorInstance } from '../composables/useEditorInstance';
@@ -463,14 +464,21 @@ function handleTableContextAction(action: TableContextAction): void {
     restoreAndRun(action);
     nextTick(() => tableInteractions.refresh());
 }
+const controls = useEditorControls({
+    selection: selection.state,
+    activeCommands,
+    availableCommands,
+    locked,
+    runCommand: restoreAndRun,
+    openDialog,
+});
 const editorInstance = useEditorInstance({
     editor,
     selection,
     inlineImageUpload,
     locked,
     syncInput,
-    runCommand: restoreAndRun,
-    openDialog,
+    controls,
 });
 defineExpose(editorInstance);
 onMounted(() => document.addEventListener('selectionchange', selectionChanged));
@@ -485,6 +493,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
             'erag-is-disabled': props.disabled,
             'erag-is-readonly': locked && !props.disabled,
             'erag-editor--toolbar-first': !menubar && Boolean(toolbar),
+            'erag-editor--headless': config.headless,
         }"
         :style="shellStyle"
     >
@@ -540,6 +549,10 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', selectionC
                 #end
                 ><slot name="toolbar-end" /></template
         ></EditorToolbar>
+        <slot
+            name="controls"
+            v-bind="controls"
+        />
         <div
             ref="contentWrap"
             class="erag-editor__content-wrap"
