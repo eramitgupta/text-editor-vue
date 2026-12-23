@@ -126,6 +126,16 @@ describe('useEditorSelection', () => {
         expect(selection.state.value.path).toBe('table > tbody > tr > td');
     });
 
+    it('reports inline code at the caret', async () => {
+        const root = mount('<p><code>co|de</code></p>');
+        const { selection } = await setup(shallowRef(root));
+
+        selection.update();
+        await nextFrame();
+
+        expect(selection.state.value.commands.inlineCode).toBe(true);
+    });
+
     it('reports list commands for the caret list', async () => {
         const root = mount('<ol><li>it|em</li></ol>');
         const { selection } = await setup(shallowRef(root));
