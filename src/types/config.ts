@@ -60,6 +60,8 @@ import type { EditorTemplatesConfig, ResolvedEditorTemplatesConfig } from './tem
 import type { EditorToolbarGroup } from './toolbar';
 
 export interface EditorInit {
+    /** Starts without the menubar, toolbar, status bar and frame, for a custom interface. */
+    headless?: boolean;
     height?: number | string;
     minHeight?: number | string;
     maxHeight?: number | string;
