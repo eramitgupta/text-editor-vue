@@ -78,6 +78,29 @@
     margin-block-start: 0.5em;
 }
 
+/* Headless: the page around the editor sets the font, colours, spacing and focus style. */
+.erag-editor.erag-editor--headless {
+    color: inherit;
+    font: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+
+.erag-editor.erag-editor--headless:focus-within {
+    box-shadow: none;
+}
+
+.erag-editor--headless .erag-editor__canvas,
+.erag-editor.erag-editor--headless .erag-editor__content {
+    color: inherit;
+    background: transparent;
+}
+
+.erag-editor--headless .erag-editor__content {
+    padding: 0;
+}
+
 .erag-editor__content a {
     color: var(--erag-editor-active-color);
 }
