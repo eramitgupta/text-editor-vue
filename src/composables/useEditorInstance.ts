@@ -1,5 +1,5 @@
 import type { ComputedRef } from 'vue';
-import type { EditorInstance } from '../types';
+import type { EditorControls, EditorInstance } from '../types';
 import { insertText as insertPlainText } from '../core/insert';
 import { insertAtSelection } from '../utils/html';
 import type { useEditor } from './useEditor';
@@ -12,8 +12,7 @@ interface EditorInstanceOptions {
     inlineImageUpload: ReturnType<typeof useInlineImageUpload>;
     locked: ComputedRef<boolean>;
     syncInput: () => void;
-    runCommand: (id: string) => void;
-    openDialog: (name: string) => void;
+    controls: EditorControls;
 }
 
 export function useEditorInstance(options: EditorInstanceOptions): EditorInstance {
@@ -50,6 +49,7 @@ export function useEditorInstance(options: EditorInstanceOptions): EditorInstanc
     }
 
     return {
+        ...options.controls,
         focus,
         blur: () => options.editor.root.value?.blur(),
         getHtml: options.editor.sync,
@@ -59,10 +59,10 @@ export function useEditorInstance(options: EditorInstanceOptions): EditorInstanc
         insertHtml,
         insertText,
         selectAll,
-        undo: () => options.runCommand('undo'),
-        redo: () => options.runCommand('redo'),
-        openSourceCode: () => options.openDialog('source'),
-        openPreview: () => options.openDialog('preview'),
+        undo: () => options.controls.runCommand('undo'),
+        redo: () => options.controls.runCommand('redo'),
+        openSourceCode: () => options.controls.openDialog('source'),
+        openPreview: () => options.controls.openDialog('preview'),
         getRootElement: () => options.editor.root.value,
     };
 }
