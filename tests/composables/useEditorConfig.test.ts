@@ -24,6 +24,29 @@ describe('useEditorConfig', () => {
         expect(config.value.minHeight).toBe(240);
     });
 
+    it('starts headless without the built-in interface and fixed height', () => {
+        const config = useEditorConfig({ headless: true });
+
+        expect(config.value).toMatchObject({
+            headless: true,
+            height: 'auto',
+            minHeight: 0,
+            menubar: false,
+            toolbar: false,
+            statusbar: false,
+            resize: false,
+        });
+        expect(config.value.placeholder).toBe('Write something...');
+    });
+
+    it('lets init options win over the headless defaults', () => {
+        const config = useEditorConfig({ headless: true, statusbar: true, minHeight: 200 });
+
+        expect(config.value.statusbar).toBe(true);
+        expect(config.value.minHeight).toBe(200);
+        expect(config.value.toolbar).toBe(false);
+    });
+
     it('maps snake_case aliases to their camelCase options', () => {
         const config = useEditorConfig({
             images_upload_url: '/upload',
