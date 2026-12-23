@@ -91,6 +91,13 @@
     box-shadow: none;
 }
 
+/* Fullscreen leaves the page behind, so its background and text colour are gone too. */
+.erag-editor.erag-editor--headless:fullscreen,
+.erag-editor.erag-editor--headless.erag-editor--fullscreen {
+    color: var(--erag-editor-text-color);
+    background: var(--erag-editor-surface);
+}
+
 .erag-editor--headless .erag-editor__canvas,
 .erag-editor.erag-editor--headless .erag-editor__content {
     color: inherit;
