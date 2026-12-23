@@ -13,6 +13,7 @@ import { normalizeMergeTagConfig } from './mergeTagConfig';
 import { normalizeEditorTemplatesConfig } from './templateConfig';
 
 export const defaultEditorConfig: ResolvedEditorInit = {
+    headless: false,
     height: 420,
     minHeight: 240,
     placeholder: 'Write something...',
@@ -108,3 +109,13 @@ export const defaultEditorConfig: ResolvedEditorInit = {
     mergeTags: normalizeMergeTagConfig(false),
     templates: normalizeEditorTemplatesConfig(false),
 };
+
+/** Defaults `headless` starts from. Options set in `init` still win over these. */
+export const HEADLESS_DEFAULTS = {
+    height: 'auto',
+    minHeight: 0,
+    menubar: false,
+    toolbar: false,
+    statusbar: false,
+    resize: false,
+} satisfies Partial<ResolvedEditorInit>;
