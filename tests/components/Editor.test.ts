@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { h, nextTick } from 'vue';
 import Editor from '../../src/components/Editor.vue';
-import type { EditorInit } from '../../src/types';
+import type { EditorControls, EditorInit } from '../../src/types';
 import { mountComponent } from '../helpers/component';
 
 async function settle(): Promise<void> {
@@ -249,6 +249,97 @@ describe('Editor', () => {
             expect(content.getAttribute('contenteditable')).toBe('false');
             await setProps({ readonly: false });
             expect(content.getAttribute('contenteditable')).toBe('true');
+        });
+    });
+
+    describe('headless', () => {
+        it('renders only the content, without the built-in interface', async () => {
+            const { element, content } = await mountEditor({ init: { headless: true } });
+
+            expect(element.querySelector('.erag-menubar')).toBeNull();
+            expect(element.querySelector('.erag-toolbar')).toBeNull();
+            expect(element.querySelector('.erag-statusbar')).toBeNull();
+            expect(content.getAttribute('contenteditable')).toBe('true');
+            const shell = element.querySelector('.erag-editor') as HTMLElement;
+            expect(shell.classList.contains('erag-editor--headless')).toBe(true);
+            expect(shell.style.getPropertyValue('--erag-editor-height')).toBe('auto');
+        });
+
+        it('keeps the default frame when headless is off', async () => {
+            const { element } = await mountEditor();
+
+            expect(element.querySelector('.erag-editor--headless')).toBeNull();
+        });
+
+        it('formats the selection from a custom toolbar and shows its state', async () => {
+            const slot = (controls: EditorControls) => [
+                h(
+                    'button',
+                    {
+                        class: 'my-bold',
+                        'aria-pressed': controls.isActive('bold'),
+                        onClick: () => controls.runCommand('bold'),
+                    },
+                    'Bold',
+                ),
+                h('button', { class: 'my-undo', disabled: !controls.canRun('undo') }, 'Undo'),
+            ];
+            const { element, content, values } = await mountEditor(
+                { modelValue: '<p>hello</p>', init: { headless: true } },
+                { controls: slot as () => unknown },
+            );
+            const bold = element.querySelector('.my-bold') as HTMLButtonElement;
+            const undo = element.querySelector('.my-undo') as HTMLButtonElement;
+            expect(undo.disabled).toBe(true);
+            await selectText(content, 'p');
+
+            bold.click();
+            await settle();
+
+            expect(values.at(-1)).toBe('<p><strong>hello</strong></p>');
+            expect(bold.getAttribute('aria-pressed')).toBe('true');
+            expect(undo.disabled).toBe(false);
+        });
+
+        it('opens built-in dialogs and blocks from the controls', async () => {
+            let controls: EditorControls | undefined;
+            const slot = (value: EditorControls) => {
+                controls = value;
+                return [h('i', value.isActive('formatBlock', 'h2') ? 'heading' : 'text')];
+            };
+            const { element, content, values } = await mountEditor(
+                { modelValue: '<p>hello</p>', init: { headless: true } },
+                { controls: slot as () => unknown },
+            );
+            await selectText(content, 'p');
+
+            controls?.runCommand('formatBlock', 'h2');
+            await settle();
+            controls?.openDialog('link');
+            await settle();
+
+            expect(values.at(-1)).toBe('<h2>hello</h2>');
+            expect(element.querySelector('i')?.textContent).toBe('heading');
+            expect(dialog()).not.toBeNull();
+        });
+
+        it('does not run commands while readonly', async () => {
+            let controls: EditorControls | undefined;
+            const slot = (value: EditorControls) => {
+                controls = value;
+                return [];
+            };
+            const { content, values } = await mountEditor(
+                { modelValue: '<p>hello</p>', readonly: true, init: { headless: true } },
+                { controls: slot as () => unknown },
+            );
+            await selectText(content, 'p');
+
+            controls?.runCommand('bold');
+            await settle();
+
+            expect(controls?.canRun('bold')).toBe(false);
+            expect(values).toEqual([]);
         });
     });
 
