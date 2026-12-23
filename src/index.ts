@@ -28,6 +28,7 @@ export type {
     ImageDeleteInfo,
     ImagesDeleteHandler,
     ImagesUploadHandler,
+    ImageUploadErrorEvent,
     MentionConfig,
     MentionItem,
     MentionRemoveEvent,
