@@ -35,8 +35,13 @@ async function setup(html = '<p>hello</p>') {
         inlineImageUpload: { discard } as never,
         locked: computed(() => locked.value),
         syncInput,
-        runCommand,
-        openDialog,
+        controls: {
+            runCommand,
+            openDialog,
+            isActive: () => false,
+            canRun: () => true,
+            getFormats: () => ({ blocks: '', fontfamily: '', fontsize: '' }),
+        },
     });
     return {
         instance,
